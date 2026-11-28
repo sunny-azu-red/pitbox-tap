@@ -9,7 +9,7 @@ const pinAttributes = {
 
 /**
  * Four large through-hole solder pads for the bike harness pigtail.
- * 2.0 mm copper, 1.0 mm drill, 2.4 mm pitch, labelled on top silkscreen.
+ * 2.0 mm copper, 1.0 mm drill, 2.3 mm pitch, labelled on top silkscreen.
  * Pin order top -> bottom: 12V, GND, CANL, CANH. Hand-soldered wires, so
  * the "part" is excluded from BOM / pick-and-place.
  */
@@ -20,7 +20,7 @@ const pinLabels = {
   pin4: "CANH",
 } as const
 
-const PITCH = 2.4
+const PITCH = 2.3
 const LABELS = ["12V", "GND", "CANL", "CANH"]
 
 export const PigtailPads = (props: ChipProps<typeof pinLabels>) => (
@@ -31,7 +31,7 @@ export const PigtailPads = (props: ChipProps<typeof pinLabels>) => (
     doNotPlace
     footprint={
       <footprint insertionDirection="from_above">
-        <courtyardrect pcbX={0} pcbY={0} width="2.1mm" height="9.3mm" />
+        <courtyardrect pcbX={0} pcbY={0} width="2.1mm" height="9.0mm" />
         {LABELS.map((label, i) => {
           const y = (1.5 - i) * PITCH
           return (

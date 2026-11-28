@@ -1,5 +1,7 @@
 /**
- * KTM OBD-II BLE Odometer — 36 x 25 mm, 2-layer FR4, top-side assembly only.
+ * KTM OBD-II BLE Odometer — 35 x 25 mm, 2-layer FR4, top-side assembly only.
+ * The ESP32-C3-MINI-1 PCB antenna overhangs the right board edge by 5.4 mm
+ * (Espressif's preferred placement), so the assembly is ~40.4 x 25 mm.
  *
  * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> SS34 reverse-polarity diode
  * -> SMBJ18CA TVS -> LV2843 (TI LV284 family, 4-40 V) buck @ ~3.55 V
@@ -8,7 +10,9 @@
  * ESP32-C3-MINI-1-N4 (native USB on GPIO18/19) + SN65HVD230 CAN transceiver.
  * NO 120R CAN termination (bike ECU + dash already terminate the bus).
  *
- * Board origin is the board centre: x = -18..+18 mm, y = -12.5..+12.5 mm.
+ * Board origin is the board centre: x = -17.5..+17.5 mm, y = -12.5..+12.5 mm.
+ * Left end = service end: OBD pigtail pads, zip-tie strain relief and two M3
+ * (DIN 7380-2, Ø6.9 flange) mounting holes. USB-C is internal (flashing only).
  */
 import { ESP32_C3_MINI_1_N4 } from "./imports/ESP32_C3_MINI_1_N4"
 import { TYPE_C_31_M_12 } from "./imports/TYPE_C_31_M_12"
@@ -35,17 +39,34 @@ const LCSC = {
 }
 
 // Board outline
-const BOARD_W = 36
+const BOARD_W = 35
 const BOARD_H = 25
-const EDGE_R = BOARD_W / 2 // +18 mm
+const EDGE_L = -BOARD_W / 2 // -17.5 mm
+const EDGE_R = BOARD_W / 2 // +17.5 mm
+const EDGE_T = BOARD_H / 2 // +12.5 mm
 
 // ESP32-C3-MINI-1 (rotated -90 deg so its antenna points +X). In the module's
 // own frame the shield spans y -5.6..+5.6 mm and the antenna section
-// y +5.6..+11.0 mm, so with the antenna end flush on the right board edge the
-// module origin sits 11.0 mm in from that edge, centred vertically.
-const MODULE_X = EDGE_R - 11.0 // 7.0
+// y +5.6..+11.0 mm. The board ends exactly at the shield/antenna boundary so
+// the whole antenna section overhangs the right edge; module centred in Y.
+const MODULE_X = EDGE_R - 5.6 // 11.9
 const MODULE_Y = 0
-const ANT_X0 = MODULE_X + 5.6 // antenna section starts here (12.6)
+const MODULE_HALF_H = 6.85 // module courtyard half-height (y)
+// Board corners beside the overhanging antenna: no copper/parts within 4 mm.
+const ANT_CORNER_W = 4
+
+// M3 x 6 DIN 7380-2 button head with flange (Ø6.9): Ø3.2 NPTH + Ø7.5 keepout
+const M3_HOLE_D = 3.2
+const M3_FLANGE_KEEPOUT_R = 7.5 / 2
+const MOUNT_HOLES = [
+  { name: "H1", x: -13.3, y: 8.75 },
+  { name: "H2", x: -13.3, y: -8.75 },
+]
+// Zip-tie strain relief: vertical slots either side of the wire bundle
+const ZIP_SLOTS = [
+  { name: "ZT1", x: -15.5, y: 3.7 },
+  { name: "ZT2", x: -15.5, y: -3.7 },
+]
 
 export default () => (
   <board
@@ -76,21 +97,44 @@ export default () => (
     <net name="VBUS" isPowerNet nominalTraceWidth="0.4mm" />
     <net name="VBUS_D" isPowerNet nominalTraceWidth="0.4mm" />
 
-    {/* ---- RF antenna keepout: the whole right-hand strip from the antenna
-         section to the board edge, full board height (>= 5.9 mm above and
-         below the antenna). No copper pour, traces, vias or parts. ---- */}
-    <keepout
-      shape="rect"
-      pcbX={(ANT_X0 + EDGE_R) / 2}
-      pcbY={0}
-      width={EDGE_R - ANT_X0}
-      height={BOARD_H}
-      layers={["top", "bottom"]}
-      excludeRefs={[".U1"]}
-    />
+    {/* ---- RF: the antenna section overhangs the right edge (nothing under
+         it). Keep the board corners beside it free of copper, traces, vias
+         and parts on both layers. The GND pour may run under the shield. ---- */}
+    {[1, -1].map((side) => (
+      <keepout
+        key={`ant${side}`}
+        shape="rect"
+        pcbX={EDGE_R - ANT_CORNER_W / 2}
+        pcbY={side * (MODULE_HALF_H + (EDGE_T - MODULE_HALF_H) / 2)}
+        width={ANT_CORNER_W}
+        height={EDGE_T - MODULE_HALF_H}
+        layers={["top", "bottom"]}
+        excludeRefs={[".U1"]}
+      />
+    ))}
+
+    {/* ---- M3 mounting holes (left end) with Ø7.5 mm flange keepouts ---- */}
+    {MOUNT_HOLES.map((h) => (
+      <hole key={h.name} name={h.name} diameter={`${M3_HOLE_D}mm`} pcbX={h.x} pcbY={h.y} />
+    ))}
+    {MOUNT_HOLES.map((h) => (
+      <keepout
+        key={`${h.name}_ko`}
+        shape="circle"
+        radius={M3_FLANGE_KEEPOUT_R}
+        pcbX={h.x}
+        pcbY={h.y}
+        layers={["top", "bottom"]}
+      />
+    ))}
+
+    {/* ---- Zip-tie strain relief slots (1.2 x 3 mm NPTH, vertical) ---- */}
+    {ZIP_SLOTS.map((z) => (
+      <hole key={z.name} name={z.name} shape="pill" width="1.2mm" height="3mm" pcbX={z.x} pcbY={z.y} />
+    ))}
 
     {/* ---------------- Bike pigtail pads (left edge) ---------------------- */}
-    <PigtailPads name="J1" pcbX={-16.6} pcbY={-0.3}
+    <PigtailPads name="J1" pcbX={-12.4} pcbY={0}
       schX={-10.3}
       schY={6.5}
       schSectionName="input"
@@ -102,7 +146,7 @@ export default () => (
     <trace from="J1.CANL" to="net.CANL" />
 
     {/* ---------------- 12 V input protection ------------------------------ */}
-    <SS34 name="D1" pcbX={-16.05} pcbY={8.85} pcbRotation={-90}
+    <SS34 name="D1" pcbX={-5.835} pcbY={10.9} pcbRotation={180}
       schX={-8.55}
       schY={7.6}
       schSectionName="input"
@@ -111,7 +155,7 @@ export default () => (
     <trace from="D1.anode" to="net.V12_IN" />
     <trace from="D1.cathode" to="net.VIN_P" />
 
-    <SMBJ18CA name="D2" pcbX={-11.6} pcbY={8.7} pcbRotation={-90}
+    <SMBJ18CA name="D2" pcbX={-5.835} pcbY={6.45} pcbRotation={180}
       schX={-7.2}
       schY={6.2}
       schRotation={270}
@@ -127,8 +171,8 @@ export default () => (
       capacitance="10uF"
       maxVoltageRating="25V"
       footprint="0805"
-      pcbX={5.65}
-      pcbY={10.72}
+      pcbX={6.3}
+      pcbY={10.7}
       pcbRotation={270}
       supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0805_25V] }}
       schX={-6.12}
@@ -140,7 +184,7 @@ export default () => (
     <trace from="C1.pin1" to="net.VIN_P" />
     <trace from="C1.pin2" to="net.GND" />
 
-    <LV2843DDCR name="U2" pcbX={2.94} pcbY={10.0} pcbRotation={-90}
+    <LV2843DDCR name="U2" pcbX={11.0} pcbY={10.74} pcbRotation={0}
       schX={-3.15}
       schY={6.6}
       schSectionName="buck"
@@ -157,9 +201,9 @@ export default () => (
       name="C2"
       capacitance="100nF"
       footprint="0402"
-      pcbX={0.7}
-      pcbY={10.0}
-      pcbRotation={90}
+      pcbX={11.05}
+      pcbY={8.4}
+      pcbRotation={180}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
       schX={-1.08}
       schY={7.8}
@@ -169,7 +213,7 @@ export default () => (
     <trace from="C2.pin1" to="net.CB" />
     <trace from="C2.pin2" to="net.SW" />
 
-    <A_1N5819WS name="D3" pcbX={-1.2} pcbY={4.5} pcbRotation={180}
+    <A_1N5819WS name="D3" pcbX={3.7} pcbY={4.65} pcbRotation={180}
       schX={-0.9}
       schY={5.4}
       schRotation={90}
@@ -179,7 +223,7 @@ export default () => (
     <trace from="D3.cathode" to="net.SW" />
     <trace from="D3.anode" to="net.GND" />
 
-    <MSS6132T_223MLC name="L1" pcbX={-3.1} pcbY={9.15}
+    <MSS6132T_223MLC name="L1" pcbX={1.93} pcbY={9.15}
       schX={0.54}
       schY={6.8}
       schSectionName="buck"
@@ -194,9 +238,9 @@ export default () => (
       capacitance="10uF"
       maxVoltageRating="25V"
       footprint="0805"
-      pcbX={-7.95}
-      pcbY={10.7}
-      pcbRotation={270}
+      pcbX={0.0}
+      pcbY={4.6}
+      pcbRotation={0}
       supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0805_25V] }}
       schX={1.98}
       schY={5.8}
@@ -211,9 +255,9 @@ export default () => (
       name="R1"
       resistance="12k"
       footprint="0402"
-      pcbX={1.85}
-      pcbY={7.35}
-      pcbRotation={0}
+      pcbX={8.0}
+      pcbY={9.4}
+      pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R12k_0402] }}
       schX={-5.4}
       schY={4.6}
@@ -227,9 +271,9 @@ export default () => (
       name="R2"
       resistance="3.3k"
       footprint="0402"
-      pcbX={3.75}
-      pcbY={7.35}
-      pcbRotation={0}
+      pcbX={8.0}
+      pcbY={11.3}
+      pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R3k3_0402] }}
       schX={-5.4}
       schY={3.2}
@@ -241,7 +285,7 @@ export default () => (
     <trace from="R2.pin2" to="net.GND" />
 
     {/* buck -> 3V3 isolation diode */}
-    <A_1N5819WS name="D4" pcbX={-7.95} pcbY={6.95} pcbRotation={90}
+    <A_1N5819WS name="D4" pcbX={1.2} pcbY={2.5} pcbRotation={180}
       schX={3.24}
       schY={6.8}
       schSectionName="buck"
@@ -251,7 +295,7 @@ export default () => (
     <trace from="D4.cathode" to="net.V3V3" />
 
     {/* ---------------- USB-C (power + native USB) ------------------------- */}
-    <TYPE_C_31_M_12 name="J2" pcbX={-5.2} pcbY={-7.106}
+    <TYPE_C_31_M_12 name="J2" pcbX={-4.175} pcbY={-7.106}
       schX={-9.4}
       schY={-3}
       schSectionName="usb"
@@ -278,8 +322,8 @@ export default () => (
       name="R3"
       resistance="5.1k"
       footprint="0402"
-      pcbX={-6.45}
-      pcbY={-3.4}
+      pcbX={-5.3}
+      pcbY={-3.35}
       pcbRotation={0}
       supplierPartNumbers={{ jlcpcb: [LCSC.R5k1_0402] }}
       schX={-7.6}
@@ -294,8 +338,8 @@ export default () => (
       name="R4"
       resistance="5.1k"
       footprint="0402"
-      pcbX={-3.45}
-      pcbY={-3.4}
+      pcbX={-2.425}
+      pcbY={-3.35}
       pcbRotation={180}
       supplierPartNumbers={{ jlcpcb: [LCSC.R5k1_0402] }}
       schX={-6.4}
@@ -307,7 +351,7 @@ export default () => (
     <trace from="R4.pin1" to="net.CC2" />
     <trace from="R4.pin2" to="net.GND" />
 
-    <A_1N5819WS name="D5" pcbX={-11.9} pcbY={-8.5}
+    <A_1N5819WS name="D5" pcbX={7.1} pcbY={-9.6}
       pcbRotation={90}
       schX={-5.85}
       schY={-1.2}
@@ -321,8 +365,8 @@ export default () => (
       name="C4"
       capacitance="1uF"
       footprint="0402"
-      pcbX={-15.6}
-      pcbY={-6.2}
+      pcbX={10.2}
+      pcbY={-8.0}
       pcbRotation={0}
       supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
       schX={-4.32}
@@ -334,7 +378,7 @@ export default () => (
     <trace from="C4.pin1" to="net.VBUS_D" />
     <trace from="C4.pin2" to="net.GND" />
 
-    <ME6211C33M5G_N name="U3" pcbX={-14.5} pcbY={-9.3} pcbRotation={180}
+    <ME6211C33M5G_N name="U3" pcbX={10.2} pcbY={-10.3} pcbRotation={-90}
       schX={-2.34}
       schY={-1.6}
       schSectionName="usb"
@@ -349,9 +393,9 @@ export default () => (
       name="C5"
       capacitance="1uF"
       footprint="0402"
-      pcbX={-13.4}
-      pcbY={-6.05}
-      pcbRotation={180}
+      pcbX={13.0}
+      pcbY={-10.3}
+      pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
       schX={5.2}
       schY={3.6}
@@ -397,9 +441,9 @@ export default () => (
       name="C6"
       capacitance="10uF"
       footprint="0603"
-      pcbX={10.5}
-      pcbY={8.35}
-      pcbRotation={90}
+      pcbX={8.0}
+      pcbY={7.6}
+      pcbRotation={180}
       supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0603] }}
       schX={3.2}
       schY={3.6}
@@ -413,7 +457,7 @@ export default () => (
       name="C7"
       capacitance="100nF"
       footprint="0402"
-      pcbX={9.2}
+      pcbX={13.0}
       pcbY={7.85}
       pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
@@ -431,8 +475,8 @@ export default () => (
       name="R5"
       resistance="10k"
       footprint="0402"
-      pcbX={5.9}
-      pcbY={7.85}
+      pcbX={5.5}
+      pcbY={0.4}
       pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={2.88}
@@ -447,8 +491,8 @@ export default () => (
       name="C8"
       capacitance="1uF"
       footprint="0402"
-      pcbX={7.0}
-      pcbY={7.85}
+      pcbX={4.4}
+      pcbY={0.4}
       pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
       schX={2.88}
@@ -465,9 +509,9 @@ export default () => (
       name="R6"
       resistance="10k"
       footprint="0402"
-      pcbX={0.6}
-      pcbY={-2.8}
-      pcbRotation={270}
+      pcbX={5.5}
+      pcbY={-2.4}
+      pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={11.34}
       schY={2.8}
@@ -481,8 +525,8 @@ export default () => (
       name="R7"
       resistance="10k"
       footprint="0402"
-      pcbX={0.6}
-      pcbY={-0.4}
+      pcbX={4.4}
+      pcbY={-2.4}
       pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={12.24}
@@ -497,8 +541,8 @@ export default () => (
       name="R8"
       resistance="10k"
       footprint="0402"
-      pcbX={8.1}
-      pcbY={7.85}
+      pcbX={3.3}
+      pcbY={0.4}
       pcbRotation={90}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={13.14}
@@ -511,7 +555,7 @@ export default () => (
     <trace from="R8.pin2" to="net.IO2" />
 
     {/* Manual bootloader entry: short BOOT pads (GPIO9 -> GND) at power-up */}
-    <BootPads name="JP1" pcbX={-1.4} pcbY={-1.6}
+    <BootPads name="JP1" pcbX={1.8} pcbY={-2.0}
       pcbRotation={0}
       schX={11.52}
       schY={-3.4}
@@ -522,7 +566,7 @@ export default () => (
     <trace from="JP1.GND" to="net.GND" />
 
     {/* ---------------- CAN transceiver ------------------------------------ */}
-    <SN65HVD230DR name="U4" pcbX={-8.3} pcbY={0.0} pcbRotation={90}
+    <SN65HVD230DR name="U4" pcbX={-4.6} pcbY={0.6} pcbRotation={90}
       schX={16.0}
       schY={0}
       schSectionName="can"
@@ -540,9 +584,9 @@ export default () => (
       name="C9"
       capacitance="100nF"
       footprint="0402"
-      pcbX={-3.6}
-      pcbY={1.2}
-      pcbRotation={90}
+      pcbX={-0.3}
+      pcbY={0.3}
+      pcbRotation={270}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
       schX={6.2}
       schY={3.6}
@@ -556,8 +600,8 @@ export default () => (
       name="R9"
       resistance="10k"
       footprint="0402"
-      pcbX={-10.8}
-      pcbY={-3.4}
+      pcbX={-7.3}
+      pcbY={-3.35}
       pcbRotation={0}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={17.9}
