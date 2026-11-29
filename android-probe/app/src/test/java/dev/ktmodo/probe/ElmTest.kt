@@ -70,7 +70,7 @@ class ElmTest {
     }
 
     @Test fun `allowlist accepts read-only commands`() {
-        for (c in listOf("01A6", "01 0D", "0100", "0902", "22F190", "22 F1 90", "ATSH7E0", "ATI", "ATRV", "ATCRA 55A"))
+        for (c in listOf("01A6", "01 0D", "0100", "0902", "22F190", "22 F1 90", "ATSH7E0", "AT SH 7DF", "ATI", "AT@1", "ATRV", "ATDPN", "ATCRA 55A", "atcaf1", "ATZ"))
             assertTrue(c, Elm.checkManual(c).ok)
     }
 
@@ -85,6 +85,11 @@ class ElmTest {
             "2F0101", "3101FF00", "3B01", "3D", "0A", "08",
             "22F1", "22F19001", "01", "090201",
             "ATPP0CSV23", "ATRTR", "ATFI", "ATSI", "ATMA", "ATBRD23",
+            // review findings: adapter-side transmit, arbitrary IDs, raw mode, monitors
+            "ATFCSH7E0", "ATFCSD021101", "ATFCSM1", "ATSH120", "ATSH 7E8", "ATSH18DAF110",
+            "ATCSM0", "ATCAF0", "ATSP1", "ATSP0", "ATTP6", "ATCEA", "ATCEA01", "ATMP0100", "ATDM1", "ATMR55", "ATKW0",
+            // smuggled second command / control characters
+            "ATI\r1101", "AT\nSI", "0100\r04", "01A6\t", "22F190;",
             "", " ", "ZZ", "123",
         )) assertFalse("'$c' should be refused", Elm.checkManual(c).ok)
     }

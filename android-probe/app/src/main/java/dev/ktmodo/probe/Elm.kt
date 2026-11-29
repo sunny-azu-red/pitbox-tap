@@ -152,37 +152,46 @@ object Elm {
     /** Result of the manual-command allowlist check. */
     data class Verdict(val ok: Boolean, val reason: String)
 
-    /** AT commands that act on the vehicle bus, or that would hang the command box. */
-    private val BLOCKED_AT = listOf(
-        "PP" to "programmable parameters (writes the adapter's EEPROM)",
-        "RTR" to "sends a CAN remote frame",
-        "FI" to "K-line fast init (transmits)",
-        "SI" to "K-line slow init (transmits)",
-        "SW" to "wakeup messages (transmit periodically)",
-        "WM" to "wakeup messages (transmit periodically)",
-        "MA" to "monitor: use the Listen / Discover buttons",
-        "MR" to "monitor: use the Listen / Discover buttons",
-        "MT" to "monitor: use the Listen / Discover buttons",
-        "BRD" to "changes the adapter's baud rate",
-        "BRT" to "changes the adapter's baud rate",
+    /**
+     * Adapter commands the manual box may send: an explicit ALLOWLIST, not a
+     * blocklist. Anything that can make the adapter transmit on its own
+     * (custom flow control ATFC*, K-line inits, wakeups, RTR, other
+     * protocols, extended addressing), send to arbitrary CAN IDs (ATSH other
+     * than the OBD request IDs), drop silent monitoring (ATCSM0), switch off
+     * CAN auto-formatting (ATCAF0: raw frames, so "0104" would go out as a
+     * service 04 Clear DTCs), monitor (would hang the box) or write the
+     * adapter's EEPROM (ATPP) is refused.
+     */
+    private val AT_ALLOWED = listOf(
+        "I", "@1", "RV", "DP", "DPN", "D", "Z", "WS", "AR", "CAF1", "CSM1", "SP6",
+        "E0", "E1", "H0", "H1", "S0", "S1", "L0", "L1", "AT0", "AT1", "AT2", "CRA",
+    )
+    private val AT_ALLOWED_RE = listOf(
+        Regex("CRA[0-9A-F]{3}"),         // receive filter (receive-only)
+        Regex("ST[0-9A-F]{2}"),          // reply timeout
+        Regex("SH(7DF|7E[0-7])"),        // request header: functional 7DF or one ECU 7E0..7E7
     )
 
     /**
-     * Manual command allowlist.
-     * - AT commands: allowed, except the ones in [BLOCKED_AT].
+     * Manual-command check. Only letters, digits, spaces and '@' are
+     * accepted, so a pasted CR/LF can't smuggle in a second command.
+     * - AT commands: only [AT_ALLOWED] / [AT_ALLOWED_RE].
      * - Bus requests: only read-only services 0x01 (current data), 0x09
      *   (vehicle info) and 0x22 (ReadDataByIdentifier, one DID). Everything
      *   else is refused: 0x04 (clear DTCs), 0x10 (session control), 0x11
      *   (reset), 0x14 (clear DTCs), 0x27 (security), 0x2E (write), 0x2F, 0x31
      *   (routines), 0x3B, 0x3D ...
+     * [Probe.manual] also forces CAN auto-formatting on before a bus request.
      */
     fun checkManual(cmd: String): Verdict {
+        if (cmd.any { !(it == ' ' || it == '@' || (it.code < 128 && it.isLetterOrDigit())) })
+            return Verdict(false, "only letters, digits and spaces are allowed (no line breaks or symbols)")
         val c = cmd.replace(" ", "").uppercase()
         if (c.isEmpty()) return Verdict(false, "empty (an empty line makes the ELM327 repeat the last command)")
         if (c.startsWith("AT")) {
             val rest = c.substring(2)
-            BLOCKED_AT.firstOrNull { rest.startsWith(it.first) }?.let { return Verdict(false, "AT${it.first}: ${it.second}") }
-            return Verdict(true, "adapter command")
+            return if (rest in AT_ALLOWED || AT_ALLOWED_RE.any { it.matches(rest) }) Verdict(true, "adapter command")
+            else Verdict(false, "AT$rest is not on the adapter-command allowlist")
         }
         if (!c.all { it.isDigit() || it in 'A'..'F' } || c.length % 2 != 0)
             return Verdict(false, "not an AT command and not an even number of hex digits")

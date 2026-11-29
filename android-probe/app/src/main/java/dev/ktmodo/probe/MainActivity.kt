@@ -48,6 +48,7 @@ class MainActivity : Activity() {
 
     private val found = linkedMapOf<String, Pair<BluetoothDevice, String>>()
     private var scanning = false
+    private var scanGen = 0
     @Volatile private var link: ElmLink? = null
     @Volatile private var probe: Probe? = null
     @Volatile private var busy = false
@@ -67,7 +68,8 @@ class MainActivity : Activity() {
         val root = findViewById<View>(R.id.root)
         root.setOnApplyWindowInsetsListener { v, insets ->
             val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-            v.setPadding(b.left + 16, b.top + 8, b.right + 16, b.bottom + 8)
+            val dp = resources.displayMetrics.density
+            v.setPadding(b.left + (8 * dp).toInt(), b.top + (4 * dp).toInt(), b.right + (8 * dp).toInt(), b.bottom + (4 * dp).toInt())
             insets
         }
 
@@ -101,8 +103,14 @@ class MainActivity : Activity() {
             connectBle(entry.first, entry.second)
         }
 
-        findViewById<Button>(R.id.btnScan).setOnClickListener { if (sim.isChecked) connectSim() else startScan() }
-        findViewById<Button>(R.id.btnDisconnect).setOnClickListener { run("Disconnect", needLink = false) { disconnect() } }
+        findViewById<Button>(R.id.btnScan).setOnClickListener { if (sim.isChecked) connectSim(scenario.selectedItemPosition) else startScan() }
+        findViewById<Button>(R.id.btnDisconnect).setOnClickListener {
+            if (busy) {
+                // Abort: closing the link makes the running step fail at once.
+                log.line("!!  aborted by the user")
+                link?.close()
+            } else run("Disconnect", needLink = false) { disconnect() }
+        }
         findViewById<Button>(R.id.btnShare).setOnClickListener { shareLog() }
 
         actionButtons = listOf(
@@ -142,10 +150,9 @@ class MainActivity : Activity() {
             },
             button(R.id.btnVin, "Read VIN") { p ->
                 val r = p.readVin()
-                setStatus(if (r.ok) r.text else "VIN: ${r.text}", "OBD-II mode 09 PID 02")
+                setStatus(if (r.ok) r.text else "VIN: ${r.text}", "mode 09 PID 02, then UDS 22 F190")
             },
-            button(R.id.btnSend, "Manual") { p ->
-                val c = findViewById<EditText>(R.id.manual).text.toString()
+            button(R.id.btnSend, "Manual", input = { findViewById<EditText>(R.id.manual).text.toString() }) { p, c ->
                 val r = p.manual(c)
                 setStatus(r.firstOrNull() ?: "(empty)", c)
             },
@@ -175,29 +182,45 @@ class MainActivity : Activity() {
         sub.text = detail
     }
 
-    private fun setBusy(b: Boolean) = ui.post {
+    /** Called on the UI thread only. */
+    private fun showBusy(b: Boolean) {
         busy = b
         actionButtons.forEach { it.isEnabled = !b }
+        findViewById<Button>(R.id.btnDisconnect).text = if (b) "Stop" else "Disconnect"
     }
 
     private fun button(id: Int, name: String, action: (Probe) -> Unit): Button =
-        findViewById<Button>(id).also { btn -> btn.setOnClickListener { run(name) { action(probe!!) } } }
+        button(id, name, { "" }) { p, _ -> action(p) }
 
+    /** [input] is read on the UI thread when tapped; [action] runs on the worker. */
+    private fun button(id: Int, name: String, input: () -> String, action: (Probe, String) -> Unit): Button =
+        findViewById<Button>(id).also { btn ->
+            btn.setOnClickListener {
+                val arg = input()
+                run(name) { action(probe ?: throw LinkLost(), arg) }
+            }
+        }
+
+    /** Called on the UI thread: marks busy at once, so a double tap can't queue a second job. */
     private fun run(name: String, needLink: Boolean = true, action: () -> Unit) {
         if (busy) return
         if (needLink && probe == null) {
             setStatus("Not connected", "Scan and tap the adapter first (or tick Simulated)")
             return
         }
-        setBusy(true)
+        showBusy(true)
         worker.execute {
             try {
                 action()
+            } catch (e: LinkLost) {
+                log.line("!!  $name: connection to the adapter lost")
+                dropLink()
+                setStatus("Connection lost", "Scan and connect again")
             } catch (e: Exception) {
                 log.line("!!  $name failed: ${e.javaClass.simpleName}: ${e.message}")
                 setStatus("$name failed", e.message ?: e.javaClass.simpleName)
             } finally {
-                setBusy(false)
+                ui.post { showBusy(false) }
             }
         }
     }
@@ -253,7 +276,8 @@ class MainActivity : Activity() {
         log.line("SCAN BLE for 10 s (★ = looks like an OBD adapter; the Vgate BLE side is usually \"IOS-Vlink\")")
         setStatus("Scanning…", "tap the ★ adapter when it appears")
         bt.bluetoothLeScanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCb)
-        ui.postDelayed({ stopScan() }, 10_000)
+        val gen = ++scanGen
+        ui.postDelayed({ if (gen == scanGen) stopScan() }, 10_000) // a stale timer can't cut a later scan short
     }
 
     private fun stopScan() {
@@ -266,24 +290,32 @@ class MainActivity : Activity() {
 
     // ----------------------------------------------------------- connection --
     private fun connectBle(device: BluetoothDevice, name: String) {
+        if (busy) return
         stopScan()
+        val tag = bikeTag
         run("Connect", needLink = false) {
             disconnect()
-            log.start(bikeTag)
+            log.start(tag)
             log.line("Connecting to $name ${device.address}")
             setStatus("Connecting…", name)
             val l = BleElmLink.connect(this, device, log::line)
+            l.onDisconnected = {
+                log.line("!!  BLE link dropped (adapter unplugged or out of range?)")
+                if (link === l) { link = null; probe = null }
+                setStatus("Connection lost", "Scan and connect again")
+            }
             link = l
             probe = Probe(l, log::line)
             setStatus("Connected", "$name · now press 1 Init")
         }
     }
 
-    private fun connectSim() {
+    private fun connectSim(scenarioIndex: Int) {
+        val tag = bikeTag.ifBlank { "SIM" }
         run("Connect sim", needLink = false) {
             disconnect()
-            log.start(bikeTag.ifBlank { "SIM" })
-            val sc = SimScenario.ALL[scenario.selectedItemPosition.coerceAtLeast(0)]
+            log.start(tag)
+            val sc = SimScenario.ALL[scenarioIndex.coerceIn(0, SimScenario.ALL.size - 1)]
             val l = SimElmLink(sc, log::line)
             link = l
             probe = Probe(l, log::line)
@@ -291,11 +323,17 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Worker thread: restore the adapter's protocol setting, then close. */
     private fun disconnect() {
+        try { probe?.finish() } catch (e: Exception) { log.line("!!  could not restore the adapter: ${e.message}") }
+        dropLink()
+        setStatus("Not connected", "")
+    }
+
+    private fun dropLink() {
         link?.close()
         link = null
         probe = null
-        setStatus("Not connected", "")
     }
 
     // ---------------------------------------------------------------- share --

@@ -15,6 +15,8 @@ USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CAN
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
 - [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
 - [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM odometer CAN frames, and the firmware strategy.
+- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe app on the bikes and what to send back.
+- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to cloud, and the go/stop gate before ordering boards.
 
 ## Layout of the repo
 

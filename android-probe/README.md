@@ -2,16 +2,23 @@
 
 A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM327) adapter over Bluetooth LE, without pairing. It finds out how the odometer can be read from a KTM's CAN bus before any boards are ordered. Background: [../docs/ODOMETER-RESEARCH.md](../docs/ODOMETER-RESEARCH.md).
 
+- **▶ Run all** does the whole sequence for one bike in about a minute and ends with one `SUMMARY` line (bike, odometer, VIN). **[../docs/PROBE-GUIDE.md](../docs/PROBE-GUIDE.md) is the step-by-step guide for the bikes.**
 - **Passive first.**
   - *Listen 55A* watches only for the dash frame 0x55A, which carries the odometer on newer KTMs.
-  - *Discover* lists every CAN ID the bike broadcasts, with its rate and data.
-  - Both send only adapter (AT) commands. `ATCSM1` asks the ELM327 to monitor silently, with no ACKs.
-- **Requests second**, on the buttons marked `*`:
-  - Supported PIDs, PID A6 (odometer), PID 0D (speed), VIN.
-  - These are standard, read-only OBD-II queries.
-- **Manual box:**
-  - Allows AT commands and only read-only services 01, 09 and 22.
-  - Refuses session control, resets, security access, writes, routines and DTC clearing before anything is sent.
+  - *Discover* lists every CAN ID the bike broadcasts, with its rate, data and printable ASCII.
+  - Both send only adapter (AT) commands, and set their own state first: fixed protocol 6, so the adapter never runs a transmitting protocol search; `ATCSM1`, silent monitoring with no ACKs; raw frame display. They work without Init.
+- **Requests second**, on the buttons marked `*`. These are standard, read-only queries:
+  - Supported PIDs, PID A6 (odometer), PID 0D (speed).
+  - VIN: mode 09 PID 02, then UDS `22 F190`. Multi-frame replies are reassembled.
+- **Manual box:** strict allowlists, checked before anything is sent.
+  - Adapter commands: only a short list of harmless AT commands. `ATSH` is limited to the OBD request IDs 7DF/7E0–7E7.
+  - Bus services: only the read-only 01, 09 and 22.
+  - Only letters, digits and spaces are accepted, so a pasted line break can't add a second command.
+  - Refused: flow-control tricks (`ATFC…`), arbitrary CAN IDs, raw mode (`ATCAF0`), session control, resets, security access, writes, routines and DTC clearing.
+  - CAN auto-formatting is forced on before every manual bus request.
+- **Never repeats a command by accident.** On an ELM327 a bare CR repeats the last command, so the app stops monitors and busy commands with a space. After a timeout it re-syncs with `ATI`.
+- **Stop:** while a step runs, *Disconnect* turns into *Stop*, which aborts it. If the adapter is unplugged or goes out of range, the app says "Connection lost" right away.
+- **Adapter setting:** `ATSP6` is stored in the adapter. If the adapter was on automatic protocol when Init ran, the app sets it back to automatic (`ATSP0`) on Disconnect, so it behaves as before in your car.
 - **Every session is logged** to the app's storage as `probe-<bike>-<time>.txt`. **Share log** sends the file anywhere (Drive, email, chat) so it can be analysed.
 - **Simulated mode** runs the whole app against a fake ELM327 and bike. The scenarios are: 0x55A broadcast; PID A6 only; silent bus.
 
@@ -26,9 +33,12 @@ export JAVA_HOME=$T/jdk17 ANDROID_HOME=$T/sdk
 # APK: app/build/outputs/apk/debug/ktm-obd-probe-debug.apk
 ```
 
-`./gradlew test` runs:
-- The parser and allowlist unit tests.
-- **End-to-end runs of the real probe logic against the simulated adapter.** The simulator fragments replies, echoes commands, applies filters, overflows its buffer and hangs on purpose.
+`./gradlew test` runs 26 tests:
+- 12 parser, VIN and allowlist unit tests.
+- 14 **end-to-end runs of the real probe logic against the simulated adapter.**
+  - The simulator fragments replies, echoes commands, repeats the last command on a bare CR, applies filters, overflows its buffer and hangs on purpose.
+  - It also records anything a real adapter would have put on the bus unsafely: raw-mode requests and automatic protocol searches.
+  - The tests assert that nothing like that happens. They also cover the independent review's findings: the manual box after Listen, passive steps without Init, BUFFER FULL in every bucket, link loss and a silent bus.
 
 The Bluetooth layer itself (`BleElmLink.kt`) can only be tested on the phone, so it logs every service, characteristic and the first raw notifications.
 
@@ -55,23 +65,17 @@ The phone and the PC must be on the same WiFi. If WSL can't reach the phone (NAT
 
 ## On the bike
 
-**Don't pair the Vgate** in Android's Bluetooth settings: that binds its Classic side. The app connects to its BLE side, which is usually called **IOS-Vlink**.
-
-1. Plug the adapter into the bike (through your 6-pin to OBD-16 adapter). Ignition **ON**, engine off.
-2. Open the app and type the bike tag, e.g. `390-2021` or `1290S-2024`. Press **Scan** and tap the ★ adapter. Grant the Bluetooth permissions the first time.
-3. **1 Init.** Check for `ELM327`, the battery voltage and `ISO 15765-4 (CAN 11/500)`.
-4. **2 Listen 55A** (15 s). If a km value appears, **compare it with the dash.** That's the answer.
-5. **3 Discover** (about 32 s). This lists every broadcast ID. Run it with the engine off, and again with the engine running if possible.
-6. **4 PIDs\*** shows whether the bike answers OBD and whether A6 is supported. Then **5 Odo A6\*** and **Speed\***.
-7. Press **Share log** and send the file back.
-
-Repeat on the other bike. Also note the odometer on each dash, so the logs can be matched.
+See **[../docs/PROBE-GUIDE.md](../docs/PROBE-GUIDE.md)**. In short:
+1. Ignition ON, engine off. Type the bike tag.
+2. Scan, then tap ★ **IOS-Vlink**. Don't pair it in Android's Bluetooth settings.
+3. Press **▶ Run all**, wait about a minute, then **Share log**.
 
 ## What the results mean
 
 | Result | Meaning for the dongle |
 |---|---|
 | Listen 55A shows the dash km | Passive reading works. The firmware can stay listen-only. |
+| VIN shown (in the SUMMARY line) | The odometer can be matched to the bike. Note whether it came via `0902` or `22F190`. |
 | No 0x55A, but Discover shows other 1 Hz IDs | One may hold the odometer. Compare the log against the dash km, or record a short ride. |
 | PIDs lists A6 | A standard request works. The firmware sends `01A6` rarely. |
 | Nothing at all | Check the 6-pin adapter pinout (CAN-H / CAN-L / GND) and that the ignition is on. |
@@ -81,7 +85,7 @@ Repeat on the other bike. Also note the odometer on each dash, so the logs can b
 | File | What |
 |---|---|
 | `Probe.kt` | The probe sequences, in plain Kotlin. Used by the buttons and the tests. |
-| `Elm.kt` | ELM327 parsing, PID decoding, 0x55A decoding and the command allowlist |
+| `Elm.kt` | ELM327 parsing, PID decoding, 0x55A decoding, ISO-TP/VIN decoding and the command allowlists |
 | `ElmLink.kt` | Link interface, plus prompt/line framing shared by the real and simulated links |
 | `BleElmLink.kt` | BLE GATT link (auto-detects the adapter's serial characteristic) |
 | `SimElmLink.kt` | Simulated ELM327 and bike scenarios |

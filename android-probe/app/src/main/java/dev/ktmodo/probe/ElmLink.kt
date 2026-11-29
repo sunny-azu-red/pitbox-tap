@@ -4,6 +4,8 @@ import java.io.IOException
 
 class ElmTimeout(val partial: String) : IOException("ELM327 did not answer in time")
 
+class LinkLost : IOException("connection to the adapter was lost")
+
 enum class MonitorEnd { TIME_UP, ENDED_BY_ADAPTER }
 
 /** A serial pipe to an ELM327: the real BLE link or the simulator. */
@@ -17,7 +19,7 @@ interface ElmLink {
      */
     fun monitor(cmd: String, durationMs: Long, onLine: (String) -> Unit): MonitorEnd
 
-    /** Get back to a prompt after a timeout. */
+    /** Get back to a known idle prompt after a timeout. Never repeats a command. */
     fun interrupt()
 
     fun close()
@@ -28,10 +30,19 @@ interface ElmLink {
  * whatever chunk arrived (BLE notifications are 20-byte-ish fragments) and
  * implements [writeRaw]. Shared by [BleElmLink] and [SimElmLink], so the
  * simulator exercises exactly this code.
+ *
+ * Two ELM327 rules shape it:
+ * - A bare CR repeats the previous command. So nothing here ever sends a
+ *   bare CR: a monitor or a busy adapter is stopped with a SPACE. Any
+ *   character stops it, and an idle adapter ignores spaces inside a command
+ *   line, so a stray space can't trigger anything.
+ * - After a stop or timeout, a late prompt could shift every later reply by
+ *   one command. [resync] sends ATI until the reply really is ATI's.
  */
 abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
     private val lock = Object()
     private val buf = StringBuilder()
+    @Volatile private var dead = false
 
     protected abstract fun writeRaw(data: ByteArray)
 
@@ -45,9 +56,22 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         }
     }
 
+    /** The transport is gone: every wait ends at once with [LinkLost]. */
+    fun markDead() {
+        synchronized(lock) {
+            dead = true
+            lock.notifyAll()
+        }
+    }
+
+    val isDead get() = dead
+
     private fun clear() = synchronized(lock) { buf.setLength(0) }
 
-    private fun write(s: String) = writeRaw(s.toByteArray(Charsets.US_ASCII))
+    private fun write(s: String) {
+        if (dead) throw LinkLost()
+        writeRaw(s.toByteArray(Charsets.US_ASCII))
+    }
 
     override fun send(cmd: String, timeoutMs: Long): String {
         clear()
@@ -67,6 +91,7 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
         synchronized(lock) {
             while (true) {
+                if (dead) throw LinkLost()
                 val i = buf.indexOf(">")
                 if (i >= 0) {
                     val r = buf.substring(0, i)
@@ -80,7 +105,7 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         }
     }
 
-    /** Complete lines from the buffer, and whether a prompt was reached (monitor ended). */
+    /** Complete lines from the buffer, and whether a prompt was reached (monitor ended). Call under [lock]. */
     private fun takeLines(): Pair<List<String>, Boolean> {
         val out = mutableListOf<String>()
         while (true) {
@@ -104,53 +129,80 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         write(cmd + "\r")
         val end = System.nanoTime() + durationMs * 1_000_000
         val echo = cmd.replace(" ", "")
-        var endedByAdapter = false
+        val emit = { ls: List<String> -> ls.filter { it.replace(" ", "") != echo }.forEach(onLine) }
         while (true) {
             val (lines, prompt) = synchronized(lock) {
-                val r = takeLines()
+                if (dead) throw LinkLost()
+                var r = takeLines()
                 if (!r.second && r.first.isEmpty()) {
                     val left = (end - System.nanoTime()) / 1_000_000
-                    if (left > 0) lock.wait(minOf(left, 100))
+                    if (left > 0) {
+                        lock.wait(minOf(left, 100))
+                        r = takeLines() // read again, so a prompt that arrived while waiting isn't missed
+                    }
                 }
                 r
             }
-            lines.filter { it.replace(" ", "") != echo }.forEach(onLine)
-            if (prompt) { endedByAdapter = true; break }
+            emit(lines)
+            if (prompt) {
+                log("RX  (monitor ended by the adapter)")
+                return MonitorEnd.ENDED_BY_ADAPTER
+            }
             if (System.nanoTime() >= end) break
         }
-        if (endedByAdapter) {
+        // Time is up. Check once more under the lock: if the adapter already
+        // ended the monitor, it is idle and must not be sent anything.
+        val (tail, ended) = synchronized(lock) { takeLines() }
+        emit(tail)
+        if (ended) {
             log("RX  (monitor ended by the adapter)")
             return MonitorEnd.ENDED_BY_ADAPTER
         }
-        // Any character stops ATMA. Collect what is left up to the prompt.
         for (attempt in 1..3) {
-            write("\r")
-            try {
-                val rest = waitPrompt(1500)
-                Elm.lines(rest).filter { it.replace(" ", "") != echo }.forEach(onLine)
-                log("TX  ⏎   (monitor stopped)")
-                return MonitorEnd.TIME_UP
-            } catch (_: ElmTimeout) {
-                synchronized(lock) { takeLines().first }.forEach(onLine)
+            write(" ") // stops ATMA; never repeats a command
+            val deadline = System.nanoTime() + 1500L * 1_000_000
+            while (System.nanoTime() < deadline) {
+                val (ls, p) = synchronized(lock) {
+                    if (dead) throw LinkLost()
+                    var r = takeLines()
+                    if (!r.second) { lock.wait(100); r = takeLines() }
+                    r
+                }
+                emit(ls)
+                if (p) {
+                    log("TX  ␠   (monitor stopped)")
+                    return MonitorEnd.TIME_UP
+                }
             }
         }
         log("!!  monitor did not stop after 3 attempts")
+        resync()
         return MonitorEnd.TIME_UP
     }
 
     /**
-     * After a timeout: a CR interrupts a busy ELM327. If it was already idle,
-     * the CR repeats the previous command, which [Probe] only ever sends from
-     * its own fixed, read-only set.
+     * After a timeout: a SPACE interrupts a busy adapter (it answers
+     * "STOPPED" and a prompt) and is ignored by an idle one, which can then
+     * leave nothing pending. Then [resync].
      */
     override fun interrupt() {
-        for (attempt in 1..2) {
-            write("\r")
+        write(" ")
+        try { waitPrompt(1000) } catch (_: ElmTimeout) {}
+        resync()
+    }
+
+    /** Re-align replies with commands: ATI until the reply is really ATI's. */
+    private fun resync() {
+        for (attempt in 1..3) {
+            Thread.sleep(200)
+            clear()
             try {
-                waitPrompt(1500)
-                clear()
-                log("..  resynced with the adapter")
-                return
+                val r = send("ATI", 1500)
+                if (r.contains("ELM", ignoreCase = true)) {
+                    clear()
+                    log("..  resynced with the adapter")
+                    return
+                }
             } catch (_: ElmTimeout) {
             }
         }

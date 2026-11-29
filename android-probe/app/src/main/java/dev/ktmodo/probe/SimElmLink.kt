@@ -93,6 +93,13 @@ class SimElmLink(
 
     val executed: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    /**
+     * Things a real adapter would have put on the bus that the probe must
+     * never cause: raw (CAF0) requests and automatic protocol searches.
+     * Tests assert this stays empty.
+     */
+    val unsafe: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
     private val rnd = Random(seed)
     private val input = LinkedBlockingQueue<Char>()
     private val radio = LinkedBlockingQueue<ByteArray>()
@@ -104,6 +111,7 @@ class SimElmLink(
     private var spaces = true
     private var caf = true
     private var protocol = 0
+    private var savedProtocol = 0 // ATSPh stores the protocol; ATZ reloads it
     private var cra: Int? = null
     private var cf = 0
     private var cm = 0
@@ -127,6 +135,7 @@ class SimElmLink(
     }
 
     override fun close() {
+        markDead()
         running = false
         device.interrupt()
         radioThread.interrupt()
@@ -162,6 +171,7 @@ class SimElmLink(
                 if (monitoring) {
                     val c = input.poll(2, TimeUnit.MILLISECONDS)
                     if (c != null) { // any character stops the monitor and is discarded
+                        pumpFrames() // a real adapter flushes what it already had
                         monitoring = false
                         emit("\r>")
                         continue
@@ -201,8 +211,8 @@ class SimElmLink(
                     val head = if (headers) "%03X".format(id) + sep else ""
                     emit(head + data.joinToString(sep) { "%02X".format(it) } + "\r")
                     monitorCount++
-                    val unfiltered = cra == null && cm == 0
-                    if (unfiltered && monitorCount >= bufferFullAfter) {
+                    // the BLE link drains slower than a busy bus fills, filtered or not
+                    if (monitorCount >= bufferFullAfter) {
                         emit("BUFFER FULL\r\r>")
                         monitoring = false
                     }
@@ -232,18 +242,19 @@ class SimElmLink(
 
     private fun at(x: String) {
         when {
-            x == "Z" -> { defaults(); protocol = 0; reply("\r\rELM327 v2.3") }
+            x == "Z" -> { defaults(); protocol = savedProtocol; reply("\r\rELM327 v2.3") }
             x == "D" -> { defaults(); reply("OK") }
             x == "I" -> reply("ELM327 v2.3")
             x == "@1" -> reply("OBDII to RS232 Interpreter")
             x == "RV" -> reply(scenario.volts)
             x == "DP" -> reply(if (protocol == 6) "ISO 15765-4 (CAN 11/500)" else "AUTO")
+            x == "DPN" -> reply(if (protocol == 6) "6" else "A0")
             x == "E0" || x == "E1" -> { echo = x == "E1"; reply("OK") }
             x == "H0" || x == "H1" -> { headers = x == "H1"; reply("OK") }
             x == "S0" || x == "S1" -> { spaces = x == "S1"; reply("OK") }
             x == "L0" || x == "L1" -> reply("OK")
             x == "CAF0" || x == "CAF1" -> { caf = x == "CAF1"; reply("OK") }
-            x.startsWith("SP") && x.length == 3 -> { protocol = x[2].digitToIntOrNull(16) ?: 0; reply("OK") }
+            x.startsWith("SP") && x.length == 3 -> { protocol = x[2].digitToIntOrNull(16) ?: 0; savedProtocol = protocol; reply("OK") }
             x == "CSM1" || x == "CSM0" -> reply(if (scenario.silentMonitorSupported) "OK" else "?")
             x == "CRA" -> { cra = null; reply("OK") }
             x.startsWith("CRA") && x.length == 6 -> { cra = x.substring(3).toIntOrNull(16); reply(if (cra != null) "OK" else "?") }
@@ -252,7 +263,9 @@ class SimElmLink(
             x == "AR" -> { cra = null; reply("OK") }
             x.startsWith("SH") -> reply("OK")
             x == "MA" -> {
-                if (scenario.silentBus) { reply("CAN ERROR"); return }
+                // on automatic protocol a real ELM327 first searches, sending requests
+                if (protocol == 0) unsafe += "ATMA on automatic protocol (protocol search transmits)"
+                // a silent bus just stays silent until the monitor is stopped
                 monitoring = true; monitorCount = 0; nextDue.clear()
             }
             else -> reply("?")
@@ -295,8 +308,14 @@ class SimElmLink(
 
     private fun obd(cmd: String) {
         val prefix = if (protocol == 0) "SEARCHING...\r" else ""
-        if (scenario.silentBus) { reply(prefix + "CAN ERROR"); return }
         if (!cmd.all { it.isDigit() || it in 'A'..'F' } || cmd.length % 2 != 0) { reply("?"); return }
+        if (!caf) {
+            // CAF0: the bytes go out raw, without the ISO-TP length byte, so the
+            // ECU reads the first data byte as the service ("0104" -> service 04!)
+            unsafe += "raw CAF0 request $cmd (ECU would see service ${cmd.substring(2, 4)})"
+            reply("NO DATA"); return
+        }
+        if (scenario.silentBus) { reply(prefix + "CAN ERROR"); return }
         val svc = cmd.substring(0, 2)
         when (svc) {
             "01" -> {

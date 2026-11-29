@@ -13,7 +13,7 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
 
     data class InitInfo(val ok: Boolean, val version: String, val silentMonitor: Boolean, val volts: String, val protocol: String)
     data class ListenResult(val frames: Int, val lastKm: Double?, val firstKm: Double?, val end: MonitorEnd, val otherLines: Int)
-    data class IdStat(var count: Int = 0, var first: List<Int> = emptyList(), var last: List<Int> = emptyList(), var changes: Int = 0)
+    data class IdStat(var count: Int = 0, var first: List<Int> = emptyList(), var last: List<Int> = emptyList(), var changes: Int = 0, var secs: Double = 0.0)
     data class Discovery(val ids: Map<Int, IdStat>, val seconds: Double, val bufferFull: Int)
     data class PidRead(val ok: Boolean, val text: String, val km: Double? = null)
 
@@ -26,14 +26,30 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             listOf("TIMEOUT")
         }
 
+    /** True once we set protocol 6 on an adapter that was on automatic: [finish] puts it back. */
+    @Volatile private var restoreAutoProtocol = false
+
     private fun settings() {
         cmd("ATE0"); cmd("ATL0"); cmd("ATS1"); cmd("ATH1"); cmd("ATSP6")
+    }
+
+    /**
+     * Passive steps never rely on Init having run: fixed protocol 6 (so ATMA
+     * can't start an automatic protocol search, which transmits), silent
+     * monitoring, headers on and CAN auto-formatting off (raw frames).
+     */
+    private fun passiveSetup() {
+        cmd("ATE0"); cmd("ATS1"); cmd("ATH1"); cmd("ATSP6"); cmd("ATCSM1"); cmd("ATCAF0")
     }
 
     /** Reset and configure the adapter. Nothing is sent on the bus. */
     fun init(): InitInfo {
         log("== Init adapter (adapter commands only; nothing is sent on the bus)")
         val z = cmd("ATZ", 5000)
+        cmd("ATE0")
+        val before = cmd("ATDP").joinToString(" ")
+        if (before.contains("AUTO", ignoreCase = true)) restoreAutoProtocol = true
+        log("   adapter protocol before: $before" + if (restoreAutoProtocol) " (will be set back to automatic on disconnect)" else "")
         settings()
         val csm = cmd("ATCSM1")
         val silent = csm.any { it == "OK" }
@@ -50,7 +66,8 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
     /** Listen for the dash odometer frame 0x55A only (passive). */
     fun listen55A(durationMs: Long = 15_000, onKm: (Double) -> Unit = {}): ListenResult {
         log("== Listen for 0x55A, ${durationMs / 1000.0} s (passive)")
-        cmd("ATCAF0"); cmd("ATH1"); cmd("ATCRA 55A")
+        passiveSetup()
+        cmd("ATCRA 55A")
         var frames = 0
         var other = 0
         var first: Double? = null
@@ -69,7 +86,7 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
                 log("    $line")
             }
         }
-        cmd("ATCRA")
+        reset() // filters off and CAN auto-formatting back on
         log("== Listen done: $frames frame(s) of 0x55A" + (last?.let { ", odometer ${"%.1f".format(it)} km" } ?: ""))
         return ListenResult(frames, last, first, end, other)
     }
@@ -80,29 +97,34 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
      */
     fun discoverIds(perBucketMs: Long = 2_000, onProgress: (Int, Int) -> Unit = { _, _ -> }): Discovery {
         log("== Discover IDs: 16 x ${perBucketMs / 1000.0} s (passive)")
-        cmd("ATCAF0"); cmd("ATH1"); cmd("ATCRA")
+        passiveSetup()
+        cmd("ATCRA")
         val stats = sortedMapOf<Int, IdStat>()
         var bufferFull = 0
         val t0 = System.nanoTime()
         for (b in 0 until 16) {
             cmd("ATCF %03X".format(b * 0x80))
             cmd("ATCM 780")
+            val seen = mutableSetOf<Int>()
+            val tb = System.nanoTime()
             link.monitor("ATMA", perBucketMs) { line ->
-                if (line.startsWith("BUFFER FULL")) { bufferFull++; log("    BUFFER FULL in bucket ${"%03X".format(b * 0x80)}"); return@monitor }
+                if (line.startsWith("BUFFER FULL")) { bufferFull++; log("    BUFFER FULL in bucket ${"%03X".format(b * 0x80)} (window cut short)"); return@monitor }
                 val f = Elm.parseMonitorLine(line) ?: return@monitor
                 val s = stats.getOrPut(f.id) { IdStat(first = f.data) }
                 if (s.count > 0 && f.data != s.last) s.changes++
                 s.count++
                 s.last = f.data
+                seen += f.id
             }
+            val bucketSecs = (System.nanoTime() - tb) / 1e9
+            for (id in seen) stats[id]!!.secs = bucketSecs
             onProgress(b + 1, 16)
         }
-        val secs = perBucketMs / 1000.0
-        log("== Discovered ${stats.size} ID(s); counts are per ${secs} s window")
+        log("== Discovered ${stats.size} ID(s); counts are per bucket window (rate uses the window's real length)")
         log("   ID    frames   rate/s  changes  first data               last data                ascii")
         for ((id, s) in stats) {
             val hex = { d: List<Int> -> d.joinToString(" ") { "%02X".format(it) } }
-            log("   %03X  %7d  %7.1f  %7d  %-23s  %-23s  %s".format(id, s.count, s.count / secs, s.changes, hex(s.first), hex(s.last), Elm.ascii(s.last)))
+            log("   %03X  %7d  %7.1f  %7d  %-23s  %-23s  %s".format(id, s.count, s.count / maxOf(s.secs, 0.05), s.changes, hex(s.first), hex(s.last), Elm.ascii(s.last)))
         }
         if (0x55A in stats) log("   0x55A present: candidate odometer ${"%.1f".format(Elm.odometer55A(Elm.Frame(0x55A, stats[0x55A]!!.last)))} km")
         reset()
@@ -233,6 +255,19 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             return listOf("REFUSED: ${v.reason}")
         }
         log("== Manual: $command (${v.reason})")
-        return cmd(command.trim(), 5000)
+        val c = command.trim()
+        // A bus request must go out with CAN auto-formatting on, or the ELM sends
+        // the bytes raw and "0104" becomes a 1-byte service 04 (Clear DTCs).
+        if (!c.replace(" ", "").uppercase().startsWith("AT")) cmd("ATCAF1")
+        return cmd(c, 5000)
+    }
+
+    /** Before disconnecting: put the adapter's protocol back to automatic if that's how we found it. */
+    fun finish() {
+        if (restoreAutoProtocol) {
+            log("== Restoring the adapter's automatic protocol setting")
+            cmd("ATSP0")
+            restoreAutoProtocol = false
+        }
     }
 }

@@ -41,6 +41,14 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
         )
         private val STANDARD = setOf("1800", "1801", "180a", "180f", "1805", "180d").map(::u16).toSet()
 
+        /** Firmware-update services: never auto-select these as the serial pipe. */
+        private val NEVER = setOf(
+            u16("fe59"),                                            // Nordic secure DFU
+            UUID.fromString("00001530-1212-efde-1523-785feabcd123"), // Nordic legacy DFU
+            UUID.fromString("f000ffc0-0451-4000-b000-000000000000"), // TI OAD
+            UUID.fromString("9e5d1e47-5c13-43a0-8635-82ad38a1386f"), // Espressif OTA
+        )
+
         /** Connect, find the serial pipe and enable notifications. Blocks up to 20 s. */
         fun connect(ctx: Context, device: BluetoothDevice, log: (String) -> Unit): BleElmLink {
             val l = BleElmLink(log)
@@ -81,6 +89,9 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
     @Volatile private var failure: String? = null
     @Volatile var connected = false
         private set
+
+    /** Called once if the BLE link drops after setup (adapter unplugged, out of range). */
+    @Volatile var onDisconnected: (() -> Unit)? = null
     private var rxChunks = 0
 
     private fun pick(services: List<BluetoothGattService>): Pair<BluetoothGattCharacteristic, BluetoothGattCharacteristic>? {
@@ -94,7 +105,7 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
             }
         }
         for (svc in services) {
-            if (svc.uuid in STANDARD) continue
+            if (svc.uuid in STANDARD || svc.uuid in NEVER) continue
             val nc = svc.characteristics.firstOrNull(::canNotify) ?: continue
             val wc = svc.characteristics.firstOrNull(::canWrite) ?: continue
             log("BLE  serial pipe: auto-detected vendor service ${svc.uuid}")
@@ -115,8 +126,13 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 if (!g.requestMtu(185)) g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                val wasUp = connected
                 connected = false
+                markDead() // any command waiting on the adapter fails at once
+                try { g.close() } catch (_: Exception) {}
+                if (gatt === g) gatt = null
                 fail("disconnected (status $status)")
+                if (wasUp) onDisconnected?.invoke()
             }
         }
 
@@ -186,13 +202,15 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
     }
 
     override fun writeRaw(data: ByteArray) {
-        val g = gatt ?: throw IOException("not connected")
+        val g = gatt ?: throw LinkLost()
+        if (!connected) throw LinkLost()
         val ch = writeChar ?: throw IOException("no write characteristic")
         val chunk = maxOf(20, mtu - 3)
         var i = 0
         while (i < data.size) {
             val part = data.copyOfRange(i, minOf(data.size, i + chunk))
             var tries = 0
+            writeDone.drainPermits() // drop a late callback from an earlier write
             while (true) {
                 val ok = if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(ch, part, writeType) == BluetoothStatusCodes.SUCCESS
                 else @Suppress("DEPRECATION") run { ch.writeType = writeType; ch.value = part; g.writeCharacteristic(ch) }
@@ -207,6 +225,7 @@ class BleElmLink private constructor(log: (String) -> Unit) : StreamElmLink(log)
 
     override fun close() {
         connected = false
+        markDead()
         gatt?.let {
             log("BLE  disconnect")
             try { it.disconnect() } catch (_: Exception) {}

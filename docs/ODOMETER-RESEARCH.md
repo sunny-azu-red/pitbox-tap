@@ -48,6 +48,15 @@ Calibrate against GPS. This drifts and is not the legal odometer.
   - Read-only services only (0x21 / 0x22), with the bike stationary.
   - Never session control, security access, writes, routine control or resets.
 
+## VIN
+- The VIN lets each odometer reading be matched to its bike. It's optional for the dongle.
+- **Standard sources, both read-only requests:**
+  - OBD-II mode 09 PID 02. Motorcycles often don't implement it.
+  - The UDS identifier F190 via service 22.
+  - Both replies span several CAN frames (ISO-TP).
+- **Passive source:** unknown. The probe's Discover table shows printable ASCII so a broadcast VIN would stand out.
+- The probe tries `0900`, then `0902`, then `22F190`, and reports which one answered.
+
 ## Firmware strategy
 - Hardware: the transceiver powers up in standby with TXD recessive. Transmit is possible but off by default. See SPEC.md, "Bike safety" and "Firmware requirements".
 - Order of attempts:

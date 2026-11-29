@@ -122,10 +122,69 @@ class ProbeSimTest {
         assertTrue(logs.any { it.contains("resynced") })
     }
 
+    @Test fun `review C1 - manual requests after Listen still go out formatted`() = withSim(SimScenario.GEN2_390) { p, sim, _ ->
+        p.init()
+        p.listen55A(500)
+        p.manual("0104") // would be service 04 (Clear DTCs) if sent raw
+        p.manual("ATCRA 55A")
+        p.manual("0120")
+        assertTrue("unsafe sends: ${sim.unsafe}", sim.unsafe.isEmpty())
+        val i = sim.executed.lastIndexOf("0120")
+        assertEquals("ATCAF1", sim.executed[i - 1])
+    }
+
+    @Test fun `review I2 - Listen and Discover without Init never search protocols`() = withSim(SimScenario.GEN2_390) { p, sim, _ ->
+        // no init(): the adapter starts on automatic protocol
+        assertTrue(p.listen55A(800).frames > 0)
+        p.discoverIds(80)
+        assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+        val firstMonitor = sim.executed.indexOf("ATMA")
+        assertTrue(sim.executed.subList(0, firstMonitor).containsAll(listOf("ATSP6", "ATCSM1", "ATCAF0")))
+        assertTrue(sim.executed.none { !it.startsWith("AT") })
+    }
+
+    @Test fun `review I1 - BUFFER FULL in every bucket never restarts a monitor or shifts replies`() =
+        withSim(SimScenario.GEN2_390, bufferFullAfter = 5) { p, sim, _ ->
+            p.init()
+            val d = p.discoverIds(300)
+            assertTrue(d.bufferFull > 0)
+            assertEquals(16, sim.executed.count { it == "ATMA" }) // exactly one per bucket, never repeated
+            // replies still line up with their commands afterwards
+            val sup = p.supportedPids()
+            assertTrue(0x0D in sup)
+            assertEquals("VBKTEST3902100001", p.readVin().text)
+            assertTrue(sim.unsafe.isEmpty())
+        }
+
+    @Test fun `silent bus - monitors are stopped cleanly`() = withSim(SimScenario.SILENT_BUS) { p, sim, _ ->
+        p.init()
+        assertEquals(MonitorEnd.TIME_UP, p.listen55A(400).end)
+        assertTrue(p.cmd("ATI").any { it.contains("ELM327") })
+        assertEquals(1, sim.executed.count { it == "ATMA" })
+    }
+
+    @Test fun `link lost mid-run fails fast`() = withSim(SimScenario.GEN2_390) { p, sim, _ ->
+        p.init()
+        Thread { Thread.sleep(300); sim.close() }.start()
+        val t0 = System.nanoTime()
+        try {
+            p.listen55A(10_000)
+            org.junit.Assert.fail("expected LinkLost")
+        } catch (_: LinkLost) {
+        }
+        assertTrue((System.nanoTime() - t0) / 1e9 < 2.0)
+    }
+
+    @Test fun `disconnect restores the adapter's automatic protocol`() = withSim(SimScenario.GEN2_390) { p, sim, _ ->
+        p.init()
+        p.finish()
+        assertEquals("ATSP0", sim.executed.last())
+    }
+
     @Test fun `manual box refuses state-changing services before anything is sent`() = withSim(SimScenario.GEN2_390) { p, sim, _ ->
         p.init()
         val before = sim.executed.size
-        for (c in listOf("1003", "04", "2EF19001", "3101FF00", "1101", "2701"))
+        for (c in listOf("1003", "04", "2EF19001", "3101FF00", "1101", "2701", "ATFCSD021101", "ATSH120", "ATCAF0", "ATI\r1101"))
             assertTrue(p.manual(c).first().startsWith("REFUSED"))
         assertEquals(before, sim.executed.size)
         val r = p.manual("22F190")
