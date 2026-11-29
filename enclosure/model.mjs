@@ -20,7 +20,7 @@ export const DEFAULTS = {
   underGap: 2.0,           // room for J1 solder tails under the board
   ceiling: 8.5,            // inner height above the floor
   split: 5.0,              // base/lid parting plane = cable centreline
-  antennaGap: 12.0,        // air between antenna tip and the end wall
+  antennaGap: 10.0,        // air between antenna tip and the nearest plastic (end wall / hook tab)
   ledge: 1.0,              // board edge resting on the base ledge (inside the 1.2 strip)
   clampCrush: 0.1,         // lid ribs press the board edge by this much
 
@@ -40,7 +40,22 @@ export const DEFAULTS = {
   pinBX: -27.5,
   jacketEndX: -21.5,
 
-  // ---- M3 heat-set inserts in corner bosses ----
+  // ---- antenna-end retention ----
+  // "hook": the lid's antenna end hooks into the base (battery-cover style),
+  //         so that end has no screws, inserts or bosses.
+  // "screws": four corner screws (rev A).
+  retention: "hook",
+  wallR: 4.0,              // antenna end wall, thickened to hide the hook pocket
+  hookW: 14.0,             // tab width across the box
+  tabT: 1.2,               // tab thickness; its inner face is flush with the wall
+  tabClear: 0.2,
+  tabBottom: 1.2,          // tab hangs down to here
+  noseDepth: 0.9,          // how far the nose reaches into the pocket
+  noseZ: [1.6, 2.8],
+  noseGap: 0.15,           // pocket ceiling clearance above the nose
+  crush: 0.3,              // two ridges on the nose crush 0.15 mm on first fit: no rattle
+
+  // ---- M3 heat-set inserts in corner bosses (cable end) ----
   bossR: 4.0,
   bossInset: 3.0,          // boss centre from the two inner wall faces
   insertHoleD: 4.0,        // M3 x 5.7 x 4.6 OD insert
@@ -62,7 +77,8 @@ export function derive(P) {
   D.xInL = D.boardL - P.bayLen
   D.xInR = P.antennaTipX + P.antennaGap
   D.xOutL = D.xInL - P.wall
-  D.xOutR = D.xInR + P.wall
+  D.wallR = P.retention === "hook" ? P.wallR : P.wall
+  D.xOutR = D.xInR + D.wallR
   D.yOut = D.yIn + P.wall
   D.zBot = -P.floor
   D.zTop = P.ceiling + P.roof
@@ -73,18 +89,19 @@ export function derive(P) {
   D.pinA = [P.pinAX, P.cableY + R]
   D.pinB = [P.pinBX, D.yIn - 0.2 - D.cableR - R]
   const bi = P.bossInset, by = D.yIn - bi
-  D.bosses = [
-    [D.xInL + bi, by], [D.xInL + bi, -by],
-    [D.xInR - bi, by], [D.xInR - bi, -by],
-  ]
+  D.bosses = [[D.xInL + bi, by], [D.xInL + bi, -by]]
+  if (P.retention !== "hook") D.bosses.push([D.xInR - bi, by], [D.xInR - bi, -by])
+  // hook geometry, x measured from the inner face of the antenna end wall
+  D.noseRootX = D.xInR + P.tabT
+  D.pocketTop = P.noseZ[1] + P.noseGap
   return D
 }
 
 export function buildParts(jscad, params = {}) {
   const P = derive({ ...DEFAULTS, ...params })
-  const { cuboid, cylinder, roundedRectangle } = jscad.primitives
+  const { cuboid, cylinder, roundedRectangle, polygon } = jscad.primitives
   const { union, subtract } = jscad.booleans
-  const { translate, rotateY, mirrorY } = jscad.transforms
+  const { translate, rotateX, rotateY, mirrorY } = jscad.transforms
   const { extrudeLinear } = jscad.extrusions
 
   const box = (x0, x1, y0, y1, z0, z1) =>
@@ -115,6 +132,22 @@ export function buildParts(jscad, params = {}) {
   })
   const entry = xcyl(P.cableY, P.cableZ, P.entryD / 2, P.xOutL - 0.1, P.xInL + 0.01)
   const ties = (z0, z1) => P.tieX.map((x) => box(x - P.tieW / 2, x + P.tieW / 2, -P.yOut - 5, P.yOut + 5, z0, z1))
+  // Hook: base gets a slot + pocket in the end wall, lid gets a tab with a nose.
+  const hw = P.hookW / 2, hy = hw + P.tabClear
+  const hookSlot = [
+    box(P.xInR - 0.01, P.noseRootX + P.tabClear, -hy, hy, P.tabBottom - P.tabClear, P.split + 0.1),
+    box(P.xInR, P.noseRootX + P.noseDepth + P.tabClear, -hy, hy, P.noseZ[0] - 0.3, P.pocketTop),
+  ]
+  const nose = () => {
+    const [z0, z1] = P.noseZ, d = P.noseDepth
+    // side profile in x/z: flat top carries the load, chamfered bottom tip leads in
+    const prof = polygon({ points: [[0, z0], [d * 0.35, z0], [d, z0 + 0.55], [d, z1], [0, z1]] })
+    const body = translate([P.noseRootX - 0.01, hw, 0], rotateX(Math.PI / 2, extrudeLinear({ height: P.hookW }, prof)))
+    const ridges = [-hw / 2, hw / 2].map((y) =>
+      box(P.noseRootX + 0.15, P.noseRootX + 0.55, y - 1.5, y + 1.5, z1 - 0.01, z1 + P.crush))
+    return union(body, ...ridges)
+  }
+  const hookTab = () => union(box(P.xInR, P.noseRootX, -hw, hw, P.tabBottom, P.split + 0.01), nose())
   const above = (z) => box(-1e3, 1e3, -1e3, 1e3, z, 1e3)
   const below = (z) => box(-1e3, 1e3, -1e3, 1e3, -1e3, z)
 
@@ -138,6 +171,7 @@ export function buildParts(jscad, params = {}) {
   )
   base = subtract(
     base, channel, entry,
+    ...(P.retention === "hook" ? hookSlot : []),
     ...P.bosses.map((c) => zcyl(c, P.insertHoleD / 2, P.split - P.insertDepth, P.split + 0.1, 32)),
     ...ties(P.zBot - 1, P.zBot + P.tieDepth),
   )
@@ -152,6 +186,7 @@ export function buildParts(jscad, params = {}) {
     ...both(box(P.boardL, P.boardR, P.yIn - P.fit - P.ledge, P.yIn - 0.15, P.pcbTop - P.clampCrush, P.ceiling)),
     box(P.xInL, P.xInL + cl, -P.yIn, P.yIn, P.split, P.ceiling),
     box(P.xInL + cl, P.jacketEndX + 2.0, -P.yIn, P.yIn, P.holdDownZ, P.ceiling),
+    ...(P.retention === "hook" ? [hookTab()] : []),
   )
   lid = subtract(
     lid, channel, entry,
