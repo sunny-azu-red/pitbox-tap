@@ -4,7 +4,7 @@
 # tscircuit cannot verify unless it is acknowledged in scripts/jlc-rotation-ack.txt.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NAME=ktm-ble-odo
+NAME=pitbox-tap
 OUT="$PWD/fabrication"
 ENTRY=index.circuit.tsx
 CJ=dist/index/circuit.json

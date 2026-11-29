@@ -1,7 +1,7 @@
 {
-  "name": "pcb-ble-odo",
+  "name": "pitbox-tap",
   "version": "1.0.0",
-  "description": "KTM 6-pin diag OBD-II (PID 01 A6) odometer over BLE - 35x25mm 2-layer tscircuit PCB",
+  "description": "Pitbox Tap: KTM CAN bus to BLE module (PCB, enclosure, probe app, firmware)",
   "main": "index.circuit.tsx",
   "scripts": {
     "dev": "tsci dev",
@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "tscircuit": "^0.0.3301"

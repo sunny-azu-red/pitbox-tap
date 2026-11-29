@@ -13,7 +13,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="KTM OBD probe"
+        android:label="Pitbox Tap probe"
         android:icon="@android:drawable/stat_sys_data_bluetooth"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 

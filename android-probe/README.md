@@ -1,4 +1,4 @@
-# KTM OBD probe (Android)
+# Pitbox Tap probe (Android)
 
 A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM327) adapter over Bluetooth LE, without pairing. It finds out how the odometer can be read from a KTM's CAN bus before any boards are ordered. Background: [../docs/ODOMETER-RESEARCH.md](../docs/ODOMETER-RESEARCH.md).
 
@@ -22,7 +22,7 @@ A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM3
 - **Every session is logged** to the app's storage as `probe-<bike>-<time>.txt`. **Share log** sends the file anywhere (Drive, email, chat) so it can be analysed.
 - **Simulated mode** runs the whole app against a fake ELM327 and bike. The scenarios are: 0x55A broadcast; PID A6 only; silent bus.
 
-Requirements: Android 12+ (built for a Pixel 9 Pro XL). Package `dev.ktmodo.probe`. It has no Internet permission.
+Requirements: Android 12+ (built for a Pixel 9 Pro XL). Package `dev.ktmodo.probe`, an ID kept from before the project was named Pitbox Tap so that installed copies update in place. It has no Internet permission.
 
 ## Build (WSL, user-local toolchain)
 
@@ -30,7 +30,7 @@ Requirements: Android 12+ (built for a Pixel 9 Pro XL). Package `dev.ktmodo.prob
 T=~/.local/android-toolchain
 export JAVA_HOME=$T/jdk17 ANDROID_HOME=$T/sdk
 ./gradlew test assembleDebug
-# APK: app/build/outputs/apk/debug/ktm-obd-probe-debug.apk
+# APK: app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
 ```
 
 `./gradlew test` runs 26 tests:
@@ -53,14 +53,14 @@ The Bluetooth layer itself (`BleElmLink.kt`) can only be tested on the phone, so
 ADB=~/.local/android-toolchain/sdk/platform-tools/adb
 $ADB pair <phone-ip>:<pairing-port>      # enter the 6-digit code
 $ADB connect <phone-ip>:<debug-port>     # the port shown on the Wireless debugging screen
-$ADB install -r app/build/outputs/apk/debug/ktm-obd-probe-debug.apk
+$ADB install -r app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
 ```
 
 The phone and the PC must be on the same WiFi. If WSL can't reach the phone (NAT networking), use option B.
 
 **Option B: copy the file**
-1. From Windows Explorer, open `\\wsl$\<distro>\home\seth\pcb-ble-odo\android-probe\app\build\outputs\apk\debug\`.
-2. Copy `ktm-obd-probe-debug.apk` to the phone (USB or Drive).
+1. From Windows Explorer, open `\\wsl$\<distro>\<path to repo>\android-probe\app\build\outputs\apk\debug\`.
+2. Copy `pitbox-tap-probe-debug.apk` to the phone (USB or Drive).
 3. Open it on the phone and allow "install unknown apps" for the Files app.
 
 ## On the bike

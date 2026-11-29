@@ -3,7 +3,7 @@
     "type": "schematic_sheet",
     "schematic_sheet_id": "schematic_sheet_0",
     "name": "main",
-    "display_name": "KTM OBD BLE Odometer",
+    "display_name": "Pitbox Tap",
     "sheet_index": 0,
     "sheet_size": "a4",
     "sheet_width": 297,
@@ -13526,7 +13526,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_0",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_component schematic_component_28 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_component schematic_component_28 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_component",
     "schematic_element_id": "schematic_component_28"
@@ -13535,7 +13535,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_1",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_net_label schematic_net_label_0 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_net_label schematic_net_label_0 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_net_label",
     "schematic_element_id": "schematic_net_label_0"
@@ -13544,7 +13544,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_2",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_net_label schematic_net_label_4 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_net_label schematic_net_label_4 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_net_label",
     "schematic_element_id": "schematic_net_label_4"
@@ -13553,7 +13553,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_3",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_trace schematic_trace_51 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_trace schematic_trace_51 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_trace",
     "schematic_element_id": "schematic_trace_51"
@@ -13562,7 +13562,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_4",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_trace schematic_trace_53 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_trace schematic_trace_53 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_trace",
     "schematic_element_id": "schematic_trace_53"
@@ -13571,7 +13571,7 @@
     "type": "schematic_element_outside_sheet_warning",
     "schematic_element_outside_sheet_warning_id": "schematic_element_outside_sheet_warning_5",
     "warning_type": "schematic_element_outside_sheet_warning",
-    "message": "schematic_trace schematic_trace_55 extends outside the drawing area of schematic sheet \"KTM OBD BLE Odometer\"",
+    "message": "schematic_trace schematic_trace_55 extends outside the drawing area of schematic sheet \"Pitbox Tap\"",
     "schematic_sheet_id": "schematic_sheet_0",
     "schematic_element_type": "schematic_trace",
     "schematic_element_id": "schematic_trace_55"
@@ -26459,247 +26459,7 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_7XXGlkCBLr",
-    "warning_type": "source_component_availability_warning",
-    "message": "R2 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_11",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_EeWAUOYMI1",
-    "warning_type": "source_component_availability_warning",
-    "message": "R5 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_19",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_5cNalmGzsb",
-    "warning_type": "source_component_availability_warning",
-    "message": "R6 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_21",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_H33Zum5z5y",
-    "warning_type": "source_component_availability_warning",
-    "message": "R7 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_22",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_4s5nHvaAza",
-    "warning_type": "source_component_availability_warning",
-    "message": "R8 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_23",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_kIZ5EauhxE",
-    "warning_type": "source_component_availability_warning",
-    "message": "R9 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_27",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_I2mryZlo6b",
-    "warning_type": "source_component_availability_warning",
-    "message": "R10 may not have availability from jlcpcb (C25744).",
-    "source_component_id": "source_component_28",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25744"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_9adG8MhtKF",
-    "warning_type": "source_component_availability_warning",
-    "message": "R12 may not have availability from jlcpcb (C25768).",
-    "source_component_id": "source_component_30",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25768"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_VWPdj5glCC",
-    "warning_type": "source_component_availability_warning",
-    "message": "D1 may not have availability from jlcpcb (C8678).",
-    "source_component_id": "source_component_3",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C8678"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_eIYlUAh3o7",
-    "warning_type": "source_component_availability_warning",
-    "message": "R3 may not have availability from jlcpcb (C25905).",
-    "source_component_id": "source_component_13",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25905"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_VYutcX18lj",
-    "warning_type": "source_component_availability_warning",
-    "message": "R4 may not have availability from jlcpcb (C25905).",
-    "source_component_id": "source_component_14",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25905"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_KTMAoVbkpS",
-    "warning_type": "source_component_availability_warning",
-    "message": "L1 may not have availability from jlcpcb (C7276166).",
-    "source_component_id": "source_component_8",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C7276166"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_1uMuOkVwtK",
-    "warning_type": "source_component_availability_warning",
-    "message": "C2 may not have availability from jlcpcb (C1525).",
-    "source_component_id": "source_component_6",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C1525"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_708lLVa8hA",
-    "warning_type": "source_component_availability_warning",
-    "message": "C7 may not have availability from jlcpcb (C1525).",
-    "source_component_id": "source_component_18",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C1525"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_onfMHSZGxJ",
-    "warning_type": "source_component_availability_warning",
-    "message": "C9 may not have availability from jlcpcb (C1525).",
-    "source_component_id": "source_component_26",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C1525"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_VQ79n8xPNR",
-    "warning_type": "source_component_availability_warning",
-    "message": "C10 may not have availability from jlcpcb (C1525).",
-    "source_component_id": "source_component_31",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C1525"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_WxGBOFAMSh",
-    "warning_type": "source_component_availability_warning",
-    "message": "C8 may not have availability from jlcpcb (C52923).",
-    "source_component_id": "source_component_20",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C52923"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_nPy57EhEHX",
-    "warning_type": "source_component_availability_warning",
-    "message": "R1 may not have availability from jlcpcb (C25779).",
-    "source_component_id": "source_component_10",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C25779"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_FMJIycvtyQ",
-    "warning_type": "source_component_availability_warning",
-    "message": "D3 may not have availability from jlcpcb (C191023).",
-    "source_component_id": "source_component_7",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C191023"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_q0WN1Qsjwz",
-    "warning_type": "source_component_availability_warning",
-    "message": "D5 may not have availability from jlcpcb (C191023).",
-    "source_component_id": "source_component_15",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_numbers": [
-      "C191023"
-    ]
-  },
-  {
-    "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_qcwA7BwSn5",
+    "source_component_availability_warning_id": "source_component_availability_warning_7cJh6uWAH4",
     "warning_type": "source_component_availability_warning",
     "message": "R11 may not have availability from jlcpcb (C25767).",
     "source_component_id": "source_component_29",
@@ -26711,7 +26471,31 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_9YEHa3B3v5",
+    "source_component_availability_warning_id": "source_component_availability_warning_vFMXVrWQsL",
+    "warning_type": "source_component_availability_warning",
+    "message": "D3 may not have availability from jlcpcb (C191023).",
+    "source_component_id": "source_component_7",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C191023"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_ETa19AHMyX",
+    "warning_type": "source_component_availability_warning",
+    "message": "D5 may not have availability from jlcpcb (C191023).",
+    "source_component_id": "source_component_15",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C191023"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_czq6KCxMb1",
     "warning_type": "source_component_availability_warning",
     "message": "C3 may not have availability from jlcpcb (C15850).",
     "source_component_id": "source_component_9",
@@ -26723,31 +26507,55 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_x78tY9yhp0",
+    "source_component_availability_warning_id": "source_component_availability_warning_ZmsbjDV0kC",
     "warning_type": "source_component_availability_warning",
-    "message": "F1 may not have availability from jlcpcb (C151135).",
-    "source_component_id": "source_component_1",
+    "message": "C2 may not have availability from jlcpcb (C1525).",
+    "source_component_id": "source_component_6",
     "subcircuit_id": "subcircuit_source_group_0",
     "supplier_name": "jlcpcb",
     "supplier_part_numbers": [
-      "C151135"
+      "C1525"
     ]
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_c3ON5e2Zj1",
+    "source_component_availability_warning_id": "source_component_availability_warning_Ou0zSH4weh",
     "warning_type": "source_component_availability_warning",
-    "message": "C1 may not have availability from jlcpcb (C13585).",
-    "source_component_id": "source_component_4",
+    "message": "C7 may not have availability from jlcpcb (C1525).",
+    "source_component_id": "source_component_18",
     "subcircuit_id": "subcircuit_source_group_0",
     "supplier_name": "jlcpcb",
     "supplier_part_numbers": [
-      "C13585"
+      "C1525"
     ]
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_07jbIXIDJo",
+    "source_component_availability_warning_id": "source_component_availability_warning_tzXooCmITM",
+    "warning_type": "source_component_availability_warning",
+    "message": "C9 may not have availability from jlcpcb (C1525).",
+    "source_component_id": "source_component_26",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C1525"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_RgNKnqX6st",
+    "warning_type": "source_component_availability_warning",
+    "message": "C10 may not have availability from jlcpcb (C1525).",
+    "source_component_id": "source_component_31",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C1525"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_fNQUkdLy5X",
     "warning_type": "source_component_availability_warning",
     "message": "C6 may not have availability from jlcpcb (C19702).",
     "source_component_id": "source_component_17",
@@ -26759,7 +26567,43 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_hYaP2gvGZz",
+    "source_component_availability_warning_id": "source_component_availability_warning_JvTpdQSzQ5",
+    "warning_type": "source_component_availability_warning",
+    "message": "C8 may not have availability from jlcpcb (C52923).",
+    "source_component_id": "source_component_20",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C52923"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_3psiIPYbPd",
+    "warning_type": "source_component_availability_warning",
+    "message": "L1 may not have availability from jlcpcb (C7276166).",
+    "source_component_id": "source_component_8",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C7276166"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_DCyLRNEHBs",
+    "warning_type": "source_component_availability_warning",
+    "message": "F1 may not have availability from jlcpcb (C151135).",
+    "source_component_id": "source_component_1",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C151135"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_dAxPX9wp1f",
     "warning_type": "source_component_availability_warning",
     "message": "J2 may not have availability from jlcpcb (C165948).",
     "source_component_id": "source_component_12",
@@ -26767,6 +26611,162 @@
     "supplier_name": "jlcpcb",
     "supplier_part_numbers": [
       "C165948"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_gOPDn0MleT",
+    "warning_type": "source_component_availability_warning",
+    "message": "R12 may not have availability from jlcpcb (C25768).",
+    "source_component_id": "source_component_30",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25768"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_S9bVWIaWSf",
+    "warning_type": "source_component_availability_warning",
+    "message": "C1 may not have availability from jlcpcb (C13585).",
+    "source_component_id": "source_component_4",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C13585"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_tUCCPDTQU8",
+    "warning_type": "source_component_availability_warning",
+    "message": "R1 may not have availability from jlcpcb (C25779).",
+    "source_component_id": "source_component_10",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25779"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_VsY524oqd0",
+    "warning_type": "source_component_availability_warning",
+    "message": "D1 may not have availability from jlcpcb (C8678).",
+    "source_component_id": "source_component_3",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C8678"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_zoFF09vTOJ",
+    "warning_type": "source_component_availability_warning",
+    "message": "R2 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_11",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_ysLauUk67U",
+    "warning_type": "source_component_availability_warning",
+    "message": "R5 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_19",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_s5kxFsYpMv",
+    "warning_type": "source_component_availability_warning",
+    "message": "R6 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_21",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_8S2GEomA7f",
+    "warning_type": "source_component_availability_warning",
+    "message": "R7 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_22",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_w9rlf19pbM",
+    "warning_type": "source_component_availability_warning",
+    "message": "R8 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_23",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_qqmUqscCtz",
+    "warning_type": "source_component_availability_warning",
+    "message": "R9 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_27",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_6gPqWRSfVk",
+    "warning_type": "source_component_availability_warning",
+    "message": "R10 may not have availability from jlcpcb (C25744).",
+    "source_component_id": "source_component_28",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25744"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_JIerrLPHJm",
+    "warning_type": "source_component_availability_warning",
+    "message": "R3 may not have availability from jlcpcb (C25905).",
+    "source_component_id": "source_component_13",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25905"
+    ]
+  },
+  {
+    "type": "source_component_availability_warning",
+    "source_component_availability_warning_id": "source_component_availability_warning_LVEnuHIdeN",
+    "warning_type": "source_component_availability_warning",
+    "message": "R4 may not have availability from jlcpcb (C25905).",
+    "source_component_id": "source_component_14",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_numbers": [
+      "C25905"
     ]
   },
   {
@@ -45685,6 +45685,210 @@
     "covered_with_solder_mask": true
   },
   {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_EtwFeSqAom",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#460 name=\".R7\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_22",
+    "pcb_component_id": "pcb_component_22",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_lybPmURemB",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#445 name=\".R6\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_21",
+    "pcb_component_id": "pcb_component_21",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_NxquEZi4MT",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<capacitor#431 name=\".C8\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C52923 (copper IoU 0.7249).",
+    "source_component_id": "source_component_20",
+    "pcb_component_id": "pcb_component_20",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C52923",
+    "footprint_copper_intersection_over_union": 0.7249
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_K2nhm9SOBK",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#553 name=\".R9\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_27",
+    "pcb_component_id": "pcb_component_27",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_GpK4QCaI8S",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#190 name=\".R2\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_11",
+    "pcb_component_id": "pcb_component_11",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_M1JcscvnL8",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<capacitor#539 name=\".C9\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
+    "source_component_id": "source_component_26",
+    "pcb_component_id": "pcb_component_26",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C1525",
+    "footprint_copper_intersection_over_union": 0.7249
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_Q80FMorbvV",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<capacitor#124 name=\".C2\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
+    "source_component_id": "source_component_6",
+    "pcb_component_id": "pcb_component_6",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C1525",
+    "footprint_copper_intersection_over_union": 0.7249
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_vdUkvACb3G",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#475 name=\".R8\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_23",
+    "pcb_component_id": "pcb_component_23",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_MvcnypGffM",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<capacitor#401 name=\".C7\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
+    "source_component_id": "source_component_18",
+    "pcb_component_id": "pcb_component_18",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C1525",
+    "footprint_copper_intersection_over_union": 0.7249
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_WRTdVG4ZKQ",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#583 name=\".R11\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25767 (copper IoU 0.7741).",
+    "source_component_id": "source_component_29",
+    "pcb_component_id": "pcb_component_29",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25767",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_9p81gyr6ix",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#236 name=\".R3\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25905 (copper IoU 0.7741).",
+    "source_component_id": "source_component_13",
+    "pcb_component_id": "pcb_component_13",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25905",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_3Irr5ZJwFI",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#251 name=\".R4\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25905 (copper IoU 0.7741).",
+    "source_component_id": "source_component_14",
+    "pcb_component_id": "pcb_component_14",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25905",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_68j6ocHVDr",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#568 name=\".R10\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_28",
+    "pcb_component_id": "pcb_component_28",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_C6ns3qkcih",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#175 name=\".R1\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25779 (copper IoU 0.7741).",
+    "source_component_id": "source_component_10",
+    "pcb_component_id": "pcb_component_10",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25779",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_pi6nTzt60o",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#416 name=\".R5\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
+    "source_component_id": "source_component_19",
+    "pcb_component_id": "pcb_component_19",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25744",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_r5oQH2n1HX",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<resistor#598 name=\".R12\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25768 (copper IoU 0.7741).",
+    "source_component_id": "source_component_30",
+    "pcb_component_id": "pcb_component_30",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C25768",
+    "footprint_copper_intersection_over_union": 0.7741
+  },
+  {
+    "type": "supplier_footprint_mismatch_warning",
+    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_9QQk6sAZ6L",
+    "warning_type": "supplier_footprint_mismatch_warning",
+    "message": "<capacitor#613 name=\".C10\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
+    "source_component_id": "source_component_31",
+    "pcb_component_id": "pcb_component_31",
+    "subcircuit_id": "subcircuit_source_group_0",
+    "supplier_name": "jlcpcb",
+    "supplier_part_number": "C1525",
+    "footprint_copper_intersection_over_union": 0.7249
+  },
+  {
     "type": "pcb_trace_warning",
     "pcb_trace_warning_id": "pcb_trace_warning_0",
     "warning_type": "pcb_trace_warning",
@@ -45704,212 +45908,8 @@
     ]
   },
   {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_ADSOuoqn7I",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<capacitor#124 name=\".C2\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
-    "source_component_id": "source_component_6",
-    "pcb_component_id": "pcb_component_6",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C1525",
-    "footprint_copper_intersection_over_union": 0.7249
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_1PIcdTaNAp",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#583 name=\".R11\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25767 (copper IoU 0.7741).",
-    "source_component_id": "source_component_29",
-    "pcb_component_id": "pcb_component_29",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25767",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_Hm5YEQlWiA",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#251 name=\".R4\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25905 (copper IoU 0.7741).",
-    "source_component_id": "source_component_14",
-    "pcb_component_id": "pcb_component_14",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25905",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_WlMI6eDSu4",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#460 name=\".R7\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_22",
-    "pcb_component_id": "pcb_component_22",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_QA3klu1z9l",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#236 name=\".R3\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25905 (copper IoU 0.7741).",
-    "source_component_id": "source_component_13",
-    "pcb_component_id": "pcb_component_13",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25905",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_1igWJy3lDt",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<capacitor#613 name=\".C10\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
-    "source_component_id": "source_component_31",
-    "pcb_component_id": "pcb_component_31",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C1525",
-    "footprint_copper_intersection_over_union": 0.7249
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_PxUSNoPDXa",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<capacitor#539 name=\".C9\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
-    "source_component_id": "source_component_26",
-    "pcb_component_id": "pcb_component_26",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C1525",
-    "footprint_copper_intersection_over_union": 0.7249
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_7xFKtcLAT1",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#175 name=\".R1\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25779 (copper IoU 0.7741).",
-    "source_component_id": "source_component_10",
-    "pcb_component_id": "pcb_component_10",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25779",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_xTsTMDKbMG",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#568 name=\".R10\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_28",
-    "pcb_component_id": "pcb_component_28",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_gfxncLHMAG",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#190 name=\".R2\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_11",
-    "pcb_component_id": "pcb_component_11",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_kbMIGr3nnG",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<capacitor#401 name=\".C7\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C1525 (copper IoU 0.7249).",
-    "source_component_id": "source_component_18",
-    "pcb_component_id": "pcb_component_18",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C1525",
-    "footprint_copper_intersection_over_union": 0.7249
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_4L2EZ5JVoP",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#445 name=\".R6\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_21",
-    "pcb_component_id": "pcb_component_21",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_gp7Dhno4c3",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<capacitor#431 name=\".C8\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C52923 (copper IoU 0.7249).",
-    "source_component_id": "source_component_20",
-    "pcb_component_id": "pcb_component_20",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C52923",
-    "footprint_copper_intersection_over_union": 0.7249
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_wQMcTJ3G8O",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#475 name=\".R8\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_23",
-    "pcb_component_id": "pcb_component_23",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_7380SlReeJ",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#553 name=\".R9\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_27",
-    "pcb_component_id": "pcb_component_27",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_YNWNgv8o10",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#598 name=\".R12\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25768 (copper IoU 0.7741).",
-    "source_component_id": "source_component_30",
-    "pcb_component_id": "pcb_component_30",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25768",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
-    "type": "supplier_footprint_mismatch_warning",
-    "supplier_footprint_mismatch_warning_id": "supplier_footprint_mismatch_warning_RvCjwCyjfF",
-    "warning_type": "supplier_footprint_mismatch_warning",
-    "message": "<resistor#416 name=\".R5\" /> footprint \"0402\" does not match supplier footprint jlcpcb:C25744 (copper IoU 0.7741).",
-    "source_component_id": "source_component_19",
-    "pcb_component_id": "pcb_component_19",
-    "subcircuit_id": "subcircuit_source_group_0",
-    "supplier_name": "jlcpcb",
-    "supplier_part_number": "C25744",
-    "footprint_copper_intersection_over_union": 0.7741
-  },
-  {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_saPzdK27wj",
+    "source_component_availability_warning_id": "source_component_availability_warning_f5UhecLHKb",
     "warning_type": "source_component_availability_warning",
     "message": "U1 may not have availability from jlcpcb (C2838502).",
     "source_component_id": "source_component_16",
@@ -45921,7 +45921,7 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_rRzep2EGvo",
+    "source_component_availability_warning_id": "source_component_availability_warning_m1YtSXhhM1",
     "warning_type": "source_component_availability_warning",
     "message": "D2 may not have availability from jlcpcb (C83327).",
     "source_component_id": "source_component_2",
@@ -45933,7 +45933,7 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_WeTc9G7ZtR",
+    "source_component_availability_warning_id": "source_component_availability_warning_pAOupFm8d6",
     "warning_type": "source_component_availability_warning",
     "message": "U4 may not have availability from jlcpcb (C22396693).",
     "source_component_id": "source_component_25",
@@ -45945,7 +45945,7 @@
   },
   {
     "type": "source_component_availability_warning",
-    "source_component_availability_warning_id": "source_component_availability_warning_chtnAWqAfQ",
+    "source_component_availability_warning_id": "source_component_availability_warning_fhzziIbYJr",
     "warning_type": "source_component_availability_warning",
     "message": "U2 may not have availability from jlcpcb (C575580).",
     "source_component_id": "source_component_5",
@@ -45957,6 +45957,6 @@
   },
   {
     "type": "source_project_metadata",
-    "source_filesystem_md5_hash": "9a996f6b9fa89924e235e322f15a3640"
+    "source_filesystem_md5_hash": "56460d5a2f141fff97bda7deb48bdb8c"
   }
 ]

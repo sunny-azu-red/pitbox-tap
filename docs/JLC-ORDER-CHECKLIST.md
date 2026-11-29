@@ -4,10 +4,10 @@ Use this when ordering the board with assembly. All files come from `npm run fab
 
 ## Upload
 
-1. **Gerber:** `fabrication/ktm-ble-odo-gerbers.zip`. Choose 2 layers, 1.6 mm FR4 and HASL or ENIG. Leave the dimensions as detected (35 x 25 mm).
+1. **Gerber:** `fabrication/pitbox-tap-gerbers.zip`. Choose 2 layers, 1.6 mm FR4 and HASL or ENIG. Leave the dimensions as detected (35 x 25 mm).
 2. **Assembly:** top side only.
-   - BOM: `fabrication/ktm-ble-odo-bom-jlcpcb.csv`
-   - CPL: `fabrication/ktm-ble-odo-cpl-jlcpcb.csv`
+   - BOM: `fabrication/pitbox-tap-bom-jlcpcb.csv`
+   - CPL: `fabrication/pitbox-tap-cpl-jlcpcb.csv`
 3. J1 (pigtail pads) and JP1 (BOOT pads) are bare copper and are intentionally absent from the BOM and CPL.
 
 ## Check in JLC's order preview before paying

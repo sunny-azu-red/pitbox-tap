@@ -1,28 +1,56 @@
-# KTM 390 BLE odometer
+# Pitbox Tap
 
-A 35 x 25 mm, 2-layer dongle for a 2021 KTM 390 Adventure. It reads the odometer from the bike's diagnostic CAN bus and advertises it over BLE.
-- Parts: ESP32-C3-MINI-1 (U1), TCAN3414 CAN transceiver (U4, ±58 V bus protection), and a TI LV2843 buck from the bike's 12 V behind a 1 A fuse.
-- Bike safety comes first: no fault on this board may blow the bike's fuses, load its CAN bus or drain its battery. See "Bike safety" in [docs/SPEC.md](docs/SPEC.md).
-- Design tool: [tscircuit](https://tscircuit.com).
-- Fabrication: JLCPCB with assembly.
+A small module that taps into a motorcycle's diagnostic CAN bus and makes the bike's data available over Bluetooth LE. Its first job is to keep each bike's odometer up to date in **pitbox-app**, the owner's cloud app.
 
 ```
-Bike 12V --J1-- F1 1A -- TVS -- SS34 --+-- LV2843 buck -- 3V3 -- ESP32-C3 (BLE, native USB, 12 V sense on IO0)
-USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CANH/CANL -- J1
+KTM CAN bus ──► pitbox-tap dongle (PCB + firmware) ──BLE──► phone app ──► pitbox-app (cloud)
 ```
 
-- [docs/SPEC.md](docs/SPEC.md): requirements, rail math, layout rules, BOM.
+The project started as a PCB and grew into the whole chain:
+
+| Part | Where | Status |
+|---|---|---|
+| **Hardware**: a 35 x 25 mm, 2-layer PCB with an ESP32-C3 and a CAN transceiver | repo root (`index.circuit.tsx`) | Rev 7 designed; not ordered yet |
+| **Enclosure**: a 3D-printed ASA case | [`enclosure/`](enclosure/) | Prototype; rev C in progress |
+| **Probe app**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`android-probe/`](android-probe/) | Built; field testing next |
+| **Firmware** for the ESP32-C3 | `firmware/` (planned) | Not started |
+| **Phone app**: reads the dongle over BLE and posts to pitbox-app | planned | Not started |
+
+The odometer is only the first use. With an ESP32-C3 and a CAN transceiver, the same hardware can later carry other bike data over BLE without a hardware change.
+
+Target bikes: a 2021 KTM 390 Adventure and a 2024 KTM 1290 Super Adventure S.
+
+## Bike safety comes first
+
+The dongle lives permanently on a bike someone rides. Nothing in this project may blow the bike's fuses, disturb its CAN bus or drain its battery.
+- **Hardware:** the dongle has its own 1 A fuse ahead of everything else. The TCAN3414 transceiver has ±58 V bus-fault protection, and pull-ups hold it silent until the firmware is running.
+- **Firmware:** listens only by default. The hardware can still transmit on purpose; what may be sent is a firmware decision.
+- **Probe app:** listens first. It sends only standard read-only diagnostic queries, and its manual box refuses anything that could change the bike.
+
+The full rules are in "Bike safety" in [docs/SPEC.md](docs/SPEC.md).
+
+## Where things stand
+
+The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
+1. **Now:** run the probe app on both bikes and confirm the odometer can be read from the CAN bus.
+2. **Go/stop gate:** if the odometer can't be read, the project stops before any boards are ordered.
+3. **Then:** finish and review the PCB, order it from JLCPCB with assembly, write the firmware, finish the enclosure, and build the phone app.
+
+## Documentation
+
+- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to cloud, and the gate before ordering boards.
+- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe app on the bikes and what to send back.
+- [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM CAN frames and the diagnostic connector, and the firmware strategy.
+- [docs/SPEC.md](docs/SPEC.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
 - [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
-- [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM odometer CAN frames, and the firmware strategy.
-- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe app on the bikes and what to send back.
-- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to cloud, and the go/stop gate before ordering boards.
+- [android-probe/README.md](android-probe/README.md): building and installing the probe app.
 
-## Layout of the repo
+## Repo layout
 
 | Path | What |
 |---|---|
-| `index.circuit.tsx` | The design. All PCB positions are in the `P` table at the top. The buck cluster moves as one unit via `BUCK`. |
+| `index.circuit.tsx` | The PCB design. All PCB positions are in the `P` table at the top. The buck cluster moves as one unit via `BUCK`. |
 | `lib/` | Custom footprints (J1 pigtail pads, JP1 BOOT pads) and `marginAutorouter.ts`, the default router run with stricter clearances. |
 | `imports/` | JLC/EasyEDA part imports. The ESP32 (EPAD pins), USB-C and MSS6132 files are hand-edited; see DECISIONS.md. |
 | `scripts/verify-design.mjs` | Design-intent checks (antenna, clamp strips, netlist, rail math, clearance, silkscreen, JLC rotation). |
@@ -30,12 +58,25 @@ USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CAN
 | `scripts/export-fab.sh`, `scripts/split_fab.py` | Build, run all gates, export the JLC files to `fabrication/`. |
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
-| `android-probe/` | Android app that probes a bike's CAN bus through a Vgate iCar Pro BLE (ELM327) adapter, to find the odometer before the boards are ordered. See its README. |
-| `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. PCB dimensions are hand-copied into its `DEFAULTS`. |
+| `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. The board size, J1 pad positions and part heights are hand-copied into its `DEFAULTS`, so moving J1 or the board edges needs a matching enclosure change. |
+| `android-probe/` | The probe app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
+| `docs/` | Everything listed under Documentation. |
 
 `dist/` and `checks/` are build outputs and are not committed.
 
-## Build
+## Hardware
+
+```
+Bike 12V --J1-- F1 1A -- TVS -- SS34 --+-- LV2843 buck -- 3V3 -- ESP32-C3 (BLE, native USB, 12 V sense on IO0)
+USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CANH/CANL -- J1
+```
+
+- Parts: ESP32-C3-MINI-1 (U1), TCAN3414 CAN transceiver (U4), and a TI LV2843 buck from the bike's 12 V behind a 1 A fuse.
+- Connection: J1 is a pigtail to the bike's 6-pin diagnostic connector (12 V, GND, CAN-H, CAN-L).
+- Design tool: [tscircuit](https://tscircuit.com).
+- Fabrication: JLCPCB with assembly.
+
+### Build
 
 `tsci` needs bun, which is installed locally as a dev dependency. Always run it through `npx`. Don't use sudo or global installs.
 
@@ -69,3 +110,17 @@ node scripts/verify-design.selftest.mjs
 - **Clearance:** the router's own clearance targets are set in `lib/marginAutorouter.ts`, not on `<board>`; the board props are the DRC limits.
 - **Hand routing:** only for short traces where nothing else wants to go. The router doesn't reliably avoid hand-routed (`pcbPath`) traces, and the pour ignores hand-routed vias.
 - **The build's placement DRC is stricter than `tsci check placement`:** it treats touching courtyards (for example against U1's courtyard edge at y = ±6.85) as overlaps.
+
+## Enclosure
+
+```sh
+node enclosure/build.mjs     # writes the STLs to enclosure/stl/
+```
+
+## Probe app
+
+See [android-probe/README.md](android-probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

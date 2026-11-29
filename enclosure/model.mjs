@@ -1,4 +1,4 @@
-// KTM BLE odometer enclosure, rev C: sealed tube + end cap (JSCAD v2).
+// Pitbox Tap enclosure, rev C: sealed tube + end cap (JSCAD v2).
 // Shared by build.mjs (STL export) and the 3D viewer page.
 //
 // The body is one tube, closed at the antenna end, so the antenna end has no

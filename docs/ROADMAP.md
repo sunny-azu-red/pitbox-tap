@@ -1,6 +1,6 @@
 # Roadmap
 
-The goal is to keep each bike's odometer up to date in the owner's cloud app. The chain is: KTM CAN bus → dongle (this PCB and its firmware) → BLE → phone app → cloud endpoint.
+The goal is to keep each bike's odometer up to date in pitbox-app, the owner's cloud app. The chain is: KTM CAN bus → dongle (this PCB and its firmware) → BLE → phone app → cloud endpoint.
 
 Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the odometer can be read.**
 

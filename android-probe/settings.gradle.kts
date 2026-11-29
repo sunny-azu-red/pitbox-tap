@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ktm-obd-probe"
+rootProject.name = "pitbox-tap-probe"
 include(":app")

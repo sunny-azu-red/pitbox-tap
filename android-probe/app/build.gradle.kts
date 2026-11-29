@@ -33,7 +33,7 @@ android {
 }
 
 base {
-    archivesName.set("ktm-obd-probe")
+    archivesName.set("pitbox-tap-probe")
 }
 
 dependencies {

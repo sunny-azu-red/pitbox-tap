@@ -1,4 +1,4 @@
-JLC pick-and-place rotation check (2026-11-29T11:47Z)
+JLC pick-and-place rotation check (2026-11-29T23:39Z)
 tscircuit could not verify the CPL rotation of these parts. Check each one
 by eye in JLC's order preview (pin-1 mark / orientation) before paying:
 

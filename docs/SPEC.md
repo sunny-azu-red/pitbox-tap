@@ -1,4 +1,4 @@
-# KTM 390 BLE odometer: board specification
+# Pitbox Tap: board specification
 
 What the board must do and the constraints it is held to. `scripts/verify-design.mjs` checks every item marked **[checked]** on each build. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 

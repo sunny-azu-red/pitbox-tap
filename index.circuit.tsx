@@ -1,5 +1,5 @@
 /**
- * KTM OBD-II BLE Odometer — rev 7. 35 x 25 mm, 2-layer FR4, top-side assembly.
+ * Pitbox Tap PCB — rev 7. 35 x 25 mm, 2-layer FR4, top-side assembly.
  * The ESP32-C3-MINI-1 PCB antenna overhangs the right board edge by 5.4 mm
  * (Espressif's preferred placement), so the assembly is ~40.4 x 25 mm.
  * Requirements and decision log: docs/SPEC.md, docs/DECISIONS.md.
@@ -207,7 +207,7 @@ export default () => (
     autorouter={{ algorithmFn: marginAutorouter({ margin: 0.2, traceToPad: 0.16, viaToPad: 0.25, traceToHole: 0.25 }) }}
     pcbStyle={{ viaHoleDiameter: "0.3mm", viaPadDiameter: "0.6mm", silkscreenFontSize: "0.8mm" }}
   >
-    <schematicsheet name="main" displayName="KTM OBD BLE Odometer" sheetIndex={0} />
+    <schematicsheet name="main" displayName="Pitbox Tap" sheetIndex={0} />
     <schematicsection name="input" displayName="Bike pigtail + 12V protection" />
     <schematicsection name="buck" displayName="LV2843 buck -> 3V3" />
     <schematicsection name="usb" displayName="USB-C (flashing) -> VIN_P" />

@@ -16,7 +16,7 @@ function toStl(geom) {
   const tris = []
   for (const p of polys) for (let i = 1; i < p.vertices.length - 1; i++) tris.push([p.vertices[0], p.vertices[i], p.vertices[i + 1]])
   const buf = Buffer.alloc(84 + tris.length * 50)
-  buf.write("ktm-ble-odo enclosure", 0)
+  buf.write("pitbox-tap enclosure", 0)
   buf.writeUInt32LE(tris.length, 80)
   let o = 84
   for (const [a, b, c] of tris) {

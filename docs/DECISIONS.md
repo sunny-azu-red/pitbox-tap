@@ -1,6 +1,18 @@
 # Decision log
 
-Non-obvious choices for the KTM BLE odometer board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
+Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
+
+## Project name: Pitbox Tap (2026-11-30)
+- **Decision:** the project, repo and build outputs are called **Pitbox Tap** (`pitbox-tap`), on GitHub as `sunny-azu-red/pitbox-tap`.
+  - Fabrication files are `fabrication/pitbox-tap-*`.
+  - The probe APK is `pitbox-tap-probe-debug.apk`.
+  - Earlier names, `pcb-ble-odo`, `ktm-ble-odo` and `ktm-obd-probe`, are retired.
+- **Why:**
+  - The project grew from a PCB into a whole chain: PCB, enclosure, probe app, firmware and phone app.
+  - The odometer is only its first use, so the name doesn't mention it.
+  - It sits next to the owner's cloud app, pitbox-app.
+  - "Tap" means tapping into the bike's bus. It doesn't make the hardware read-only: CAN transmit stays possible in hardware, and firmware restricts it (see Rev 7).
+- **Kept on purpose:** the probe app's Android ID stays `dev.ktmodo.probe`, so installed copies update in place. The real phone app will get its own ID.
 
 ## Rev 7 (2026-11-29): bike-safe 12 V and CAN interface
 
@@ -151,7 +163,7 @@ Requirement from the owner: nothing on this board may affect the bike (fuses, CA
 
 ### Repo housekeeping
 - `.agents/` (a duplicate of `.claude/skills/tscircuit`) was deleted.
-- `dist/` and `checks/` are build outputs, so they are gitignored and untracked. The release keeps `fabrication/ktm-ble-odo.circuit.json`.
+- `dist/` and `checks/` are build outputs, so they are gitignored and untracked. The release keeps `fabrication/pitbox-tap.circuit.json`.
 
 ## Rev 3 to rev 5 (2026-11-29): size and enclosure
 
