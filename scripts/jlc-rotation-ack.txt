@@ -5,5 +5,5 @@
 #
 # ref  why it is unverified / what to check in the preview
 U1     no pin1_location in the EasyEDA import; check the antenna end points off the right board edge (+X) and pin 1 (GND) is at the top-right of the pad ring
-U4     tscircuit labels pin 1 "leftside_bottom", JLC "bottomside_left" (the pads are standard SOIC, pin 1 bottom-left, CCW); check the pin-1 dot lands on the pad wired to CAN_TX (U4.D)
+U4     TCAN3414DR (SOIC-8). tscircuit labels pin 1 "leftside_bottom", JLC "bottomside_left" (the pads are standard SOIC, pin 1 bottom-left, CCW); check the pin-1 dot lands on the pad wired to CAN_TX (U4.TXD, bottom of the right-hand column, nearest the module)
 L1     non-polar inductor; pin-1 label mismatch only. Any 180-degree flip is harmless

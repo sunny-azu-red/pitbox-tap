@@ -1,15 +1,21 @@
 /**
- * KTM OBD-II BLE Odometer — rev 6. 35 x 25 mm, 2-layer FR4, top-side assembly.
+ * KTM OBD-II BLE Odometer — rev 7. 35 x 25 mm, 2-layer FR4, top-side assembly.
  * The ESP32-C3-MINI-1 PCB antenna overhangs the right board edge by 5.4 mm
  * (Espressif's preferred placement), so the assembly is ~40.4 x 25 mm.
  * Requirements and decision log: docs/SPEC.md, docs/DECISIONS.md.
  *
- * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> SMBJ18CA TVS on V12_IN
- * -> SS34 reverse-polarity diode -> VIN_P -> LV2843 buck -> V3V3 (3.3 V).
+ * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> F1 1 A fast fuse (so no
+ * fault on this board can blow the bike's diag fuse, which also feeds the
+ * ABS unit and dash) -> SMBJ18CA TVS on V12_IN -> SS34 reverse-polarity
+ * diode -> VIN_P -> LV2843 buck -> V3V3 (3.3 V).
  * USB-C VBUS -> 1N5819WS -> VIN_P (the buck also runs from USB; UVLO 4 V).
  * The FB divider senses V3V3 directly: Vout = VFB (0.74-0.79 V) x (1 + 33k/10k)
  * = 3.13-3.45 V worst case with 1 % resistors (nominal 3.29 V).
- * ESP32-C3-MINI-1-N4 (native USB on GPIO18/19) + SN65HVD230 CAN transceiver.
+ * ESP32-C3-MINI-1-N4 (native USB on GPIO18/19) + TCAN3414 CAN transceiver
+ * (+/-58 V bus fault protection, passive when unpowered). It powers up in
+ * standby (STB pulled high, driver off) and TXD is pulled recessive, so the
+ * bus is untouched until firmware deliberately enables it. 12 V sense divider
+ * (220k/22k) on IO0 for battery protection in firmware.
  * NO 120R CAN termination (bike ECU + dash already terminate the bus).
  *
  * Board origin is the board centre: x = -17.5..+17.5 mm, y = -12.5..+12.5 mm.
@@ -19,7 +25,7 @@
  */
 import { ESP32_C3_MINI_1_N4 } from "./imports/ESP32_C3_MINI_1_N4"
 import { TYPE_C_31_M_12 } from "./imports/TYPE_C_31_M_12"
-import { SN65HVD230DR } from "./imports/SN65HVD230DR"
+import { TCAN3414DR } from "./imports/TCAN3414DR"
 import { LV2843DDCR } from "./imports/LV2843DDCR"
 import { SMBJ18CA } from "./imports/SMBJ18CA"
 import { SS34 } from "./imports/SS34"
@@ -39,7 +45,11 @@ const LCSC = {
   R10k_0402: "C25744",
   R5k1_0402: "C25905",
   R33k_0402: "C25779",
+  R22k_0402: "C25768",
+  R220k_0402: "C25767", // JLC "preferred" (no setup fee)
 }
+/** F1: Littelfuse 0466001.NRHF, 1 A fast-acting, 63 V, 1206 (Extended) */
+const LCSC_FUSE_1A = "C151135"
 
 // Board outline
 const BOARD_W = 35
@@ -64,15 +74,16 @@ const EDGE_MARGIN = 1.2
 
 /** The buck cluster (U2, C1, C2, D3, L1, its hand routes, vias and keep-clear
  * pours) is laid out in one frame; BUCK shifts it as a whole. */
-const BUCK = { x: 0, y: 0.10 }
+const BUCK = { x: 0, y: 0.05 }
 const b = (x: number, y: number) => ({ x: x + BUCK.x, y: y + BUCK.y })
 
 /** PCB placement of every part: x, y (mm, board centre origin), rotation (deg). */
 const P = {
   J1: { x: -16.25, y: 6.2, r: 0 },
   J2: { x: -12.106, y: -6.075, r: -90 },
-  D1: { x: -10.1, y: 9.6, r: 180 },
-  D2: { x: -9.2, y: 5.0, r: 0 },
+  F1: { x: -12.55, y: 8.6, r: 90 },
+  D1: { x: -7.6, y: 9.6, r: 180 },
+  D2: { x: -7.75, y: 5, r: 0 },
   D5: { x: -7.4, y: -1, r: 270 },
   R3: { x: -8.4, y: -3.9, r: 90 },
   R4: { x: -8.45, y: -8.3, r: 270 },
@@ -84,12 +95,16 @@ const P = {
   C3: { x: 7.2, y: -8.6, r: 90 },
   R1: { x: -4.25, y: -0.25, r: 270 },
   R2: { x: -5.55, y: -0.25, r: 90 },
-  U4: { x: 1.5, y: 2, r: 90 },
+  U4: { x: 1.5, y: 2.05, r: 90 },
   C9: { x: 3.8, y: 5.45, r: 0 },
   R9: { x: -3.05, y: 0.4, r: 270 },
+  R10: { x: 0.5, y: -1.5, r: 0 },
+  R11: { x: -3.4, y: 6.6, r: 90 },
+  R12: { x: -2, y: 6.6, r: 90 },
+  C10: { x: -0.5, y: 6.6, r: 90 },
   R6: { x: 2.4, y: -2.5, r: 0 },
-  R7: { x: 4.3, y: -2.7, r: 0 },
-  JP1: { x: -1.5, y: 9.3, r: 0 },
+  R7: { x: 4.3, y: -2.6, r: 0 },
+  JP1: { x: 1.55, y: 9.3, r: 0 },
   C6: { x: 11.9, y: 10, r: 0 },
   C7: { x: 13, y: 7.85, r: 90 },
   R5: { x: 10.4, y: 7.85, r: 270 },
@@ -121,7 +136,12 @@ const LABEL: Partial<Record<keyof typeof P, [number, number, number]>> = {
   C1: [-1.6, 0, 0.8],
   U2: [-2.2, 0, 0.8],
   U4: [0, 0, 0.8],
-  D1: [0, -2, 0.8],
+  D1: [4.0, 0, 0.8],
+  F1: [1.6, -1.2, 0.8],
+  R10: [-1.55, 0, 0.8],
+  R11: [0, -1.6, 0.8],
+  R12: [0, 1.6, 0.8],
+  C10: [1.2, 0, 0.8],
   D2: [0, -2.5, 0.8],
 }
 /** R8 and C7 are boxed in (R8/C6/U1/antenna keepout): their vertical
@@ -192,10 +212,11 @@ export default () => (
     <schematicsection name="buck" displayName="LV2843 buck -> 3V3" />
     <schematicsection name="usb" displayName="USB-C (flashing) -> VIN_P" />
     <schematicsection name="mcu" displayName="ESP32-C3-MINI-1-N4" />
-    <schematicsection name="can" displayName="SN65HVD230 CAN (no 120R termination)" />
+    <schematicsection name="can" displayName="TCAN3414 CAN (no 120R termination)" />
     <net name="GND" isGroundNet />
     <net name="V3V3" isPowerNet nominalTraceWidth="0.3mm" />
     <net name="VIN_P" isPowerNet nominalTraceWidth="0.5mm" />
+    <net name="V12_RAW" isPowerNet nominalTraceWidth="0.5mm" />
     <net name="V12_IN" isPowerNet nominalTraceWidth="0.5mm" />
     <net name="SW" nominalTraceWidth="0.4mm" />
     <net name="VBUS" isPowerNet nominalTraceWidth="0.2mm" />
@@ -258,12 +279,31 @@ export default () => (
       schSectionName="input"
       schSheetName="main"
     />
-    <trace from="J1.V12" to="net.V12_IN" />
+    <trace from="J1.V12" to="net.V12_RAW" />
     <trace from="J1.GND" to="net.GND" />
     <trace from="J1.CANH" to="net.CANH" />
     <trace from="J1.CANL" to="net.CANL" />
 
     {/* ---------------- 12 V input protection ------------------------------ */}
+    {/* F1 is the first part after the pigtail. Every other part on the board
+        (TVS, SS34, buck, sense divider) sits behind it, so a shorted part
+        here opens F1 (1 A fast, I2t 0.042 A2s) long before the bike's 10 A
+        diag fuse (shared with ABS and the dash) could see the fault. */}
+    <fuse
+      name="F1"
+      footprint="1206"
+      currentRating="1A"
+      voltageRating="63V"
+      {...at("F1")}
+      supplierPartNumbers={{ jlcpcb: [LCSC_FUSE_1A] }}
+      manufacturerPartNumber="0466001.NRHF"
+      schX={-9.0}
+      schY={8.8}
+      schSectionName="input"
+      schSheetName="main"
+    />
+    <trace from="F1.pin1" to="net.V12_RAW" />
+    <trace from="F1.pin2" to="net.V12_IN" />
     {/* TVS directly on the pigtail (before the SS34) so it clamps both
         polarities of a transient before it reaches the series diode. */}
     <SMBJ18CA name="D2" {...at("D2")}
@@ -503,7 +543,8 @@ export default () => (
     <trace from="U1.IO19" to="net.USB_DP" />
     <trace from="U1.IO4" to="net.CAN_TX" />
     <trace from="U1.IO5" to="net.CAN_RX" />
-    <trace from="U1.IO6" to="net.CAN_RS" />
+    <trace from="U1.IO6" to="net.CAN_STB" />
+    <trace from="U1.IO0" to="net.V12_SENSE" />
 
     {/* 3V3 decoupling right beside module pin 3 (3V3) */}
     <capacitor
@@ -624,7 +665,12 @@ export default () => (
     <trace from="JP1.GND" to="net.GND" />
 
     {/* ---------------- CAN transceiver ------------------------------------ */}
-    <SN65HVD230DR name="U4" {...at("U4")}
+    {/* TX stays physically possible (firmware decides what may be sent).
+        Bus-safe defaults in hardware: STB pulled high (R9 + internal) keeps
+        the transceiver in standby with its driver off until firmware drives
+        IO6 low; R10 holds TXD recessive while the ESP32 is in reset, boot,
+        deep sleep or being flashed; SHDN is tied low (never shut down). */}
+    <TCAN3414DR name="U4" {...at("U4")}
       schX={16.0}
       schY={0}
       schSectionName="can"
@@ -632,9 +678,10 @@ export default () => (
     />
     <trace from="U4.VCC" to="net.V3V3" />
     <trace from="U4.GND" to="net.GND" />
-    <trace from="U4.D" to="net.CAN_TX" />
-    <trace from="U4.R" to="net.CAN_RX" />
-    <trace from="U4.RS" to="net.CAN_RS" />
+    <trace from="U4.TXD" to="net.CAN_TX" />
+    <trace from="U4.RXD" to="net.CAN_RX" />
+    <trace from="U4.STB" to="net.CAN_STB" />
+    <trace from="U4.SHDN" to="net.GND" />
     <trace from="U4.CANH" to="net.CANH" />
     <trace from="U4.CANL" to="net.CANL" />
 
@@ -665,7 +712,69 @@ export default () => (
       schSheetName="main"
     />
     <trace from="R9.pin1" to="net.V3V3" />
-    <trace from="R9.pin2" to="net.CAN_RS" />
+    <trace from="R9.pin2" to="net.CAN_STB" />
+    <resistor
+      name="R10"
+      resistance="10k"
+      footprint="0402"
+      {...at("R10")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
+      schX={19.2}
+      schY={2.8}
+      schRotation={270}
+      schSectionName="can"
+      schSheetName="main"
+    />
+    <trace from="R10.pin1" to="net.V3V3" />
+    <trace from="R10.pin2" to="net.CAN_TX" />
+
+    {/* ---------------- 12 V sense for firmware battery protection --------
+        V12_IN (behind F1) / 11 into IO0 (ADC1_CH0): 14.4 V -> 1.31 V,
+        TVS clamp 29.2 V -> 2.65 V. The whole divider sits at the 12 V end,
+        so the long trace to the module carries only a 220k-limited signal.
+        ~57 uA from the battery. */}
+    <resistor
+      name="R11"
+      resistance="220k"
+      footprint="0402"
+      {...at("R11")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.R220k_0402] }}
+      schX={-4.8}
+      schY={9.8}
+      schRotation={270}
+      schSectionName="input"
+      schSheetName="main"
+    />
+    <trace from="R11.pin1" to="net.V12_IN" />
+    <trace from="R11.pin2" to="net.V12_SENSE" />
+    <resistor
+      name="R12"
+      resistance="22k"
+      footprint="0402"
+      {...at("R12")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.R22k_0402] }}
+      schX={-3.4}
+      schY={9.8}
+      schRotation={270}
+      schSectionName="input"
+      schSheetName="main"
+    />
+    <trace from="R12.pin1" to="net.V12_SENSE" />
+    <trace from="R12.pin2" to="net.GND" />
+    <capacitor
+      name="C10"
+      capacitance="100nF"
+      footprint="0402"
+      {...at("C10")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
+      schX={-2.0}
+      schY={9.8}
+      schRotation={270}
+      schSectionName="input"
+      schSheetName="main"
+    />
+    <trace from="C10.pin1" to="net.V12_SENSE" />
+    <trace from="C10.pin2" to="net.GND" />
 
     {/* ---------------- GND copper -------------------------------------------
         Full GND pours on both layers (keepouts are excluded automatically),

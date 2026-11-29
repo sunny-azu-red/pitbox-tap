@@ -1,18 +1,20 @@
 # KTM 390 BLE odometer
 
-A 35 x 25 mm, 2-layer dongle for a 2021 KTM 390 Adventure. It reads the odometer (OBD-II PID 01 A6) from the bike's diagnostic CAN bus and advertises it over BLE.
-- Parts: ESP32-C3-MINI-1 (U1), SN65HVD230 CAN transceiver (U4), and a TI LV2843 buck from the bike's 12 V.
+A 35 x 25 mm, 2-layer dongle for a 2021 KTM 390 Adventure. It reads the odometer from the bike's diagnostic CAN bus and advertises it over BLE.
+- Parts: ESP32-C3-MINI-1 (U1), TCAN3414 CAN transceiver (U4, ±58 V bus protection), and a TI LV2843 buck from the bike's 12 V behind a 1 A fuse.
+- Bike safety comes first: no fault on this board may blow the bike's fuses, load its CAN bus or drain its battery. See "Bike safety" in [docs/SPEC.md](docs/SPEC.md).
 - Design tool: [tscircuit](https://tscircuit.com).
 - Fabrication: JLCPCB with assembly.
 
 ```
-Bike 12V --J1-- TVS -- SS34 --+-- LV2843 buck -- 3V3 -- ESP32-C3 (BLE, native USB)
-USB-C VBUS ---- 1N5819WS -----+                    \--- SN65HVD230 -- CANH/CANL -- J1
+Bike 12V --J1-- F1 1A -- TVS -- SS34 --+-- LV2843 buck -- 3V3 -- ESP32-C3 (BLE, native USB, 12 V sense on IO0)
+USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CANH/CANL -- J1
 ```
 
 - [docs/SPEC.md](docs/SPEC.md): requirements, rail math, layout rules, BOM.
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
-- [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps and what to check in JLC's preview.
+- [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
+- [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM odometer CAN frames, and the firmware strategy.
 
 ## Layout of the repo
 
@@ -26,7 +28,7 @@ USB-C VBUS ---- 1N5819WS -----+                    \--- SN65HVD230 -- CANH/CANL 
 | `scripts/export-fab.sh`, `scripts/split_fab.py` | Build, run all gates, export the JLC files to `fabrication/`. |
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
-| `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. |
+| `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. PCB dimensions are hand-copied into its `DEFAULTS`. |
 
 `dist/` and `checks/` are build outputs and are not committed.
 

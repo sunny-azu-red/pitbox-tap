@@ -1,5 +1,6 @@
 COMPONENTS:
  - J1: J1, source_component
+ - F1: F1, source_component
  - D2: SMBJ18CA
  - D1: D1, source_component
  - C1: 10uF cap1206_nonpolarized capacitor
@@ -23,13 +24,16 @@ COMPONENTS:
  - R7: 10kΩ res0402 resistor
  - R8: 10kΩ res0402 resistor
  - JP1: 
- - U4: SN65HVD230DR
+ - U4: TCAN3414DR
  - C9: 100nF cap0402_nonpolarized capacitor
  - R9: 10kΩ res0402 resistor
+ - R10: 10kΩ res0402 resistor
+ - R11: 220kΩ res0402 resistor
+ - R12: 22kΩ res0402 resistor
+ - C10: 100nF cap0402_nonpolarized capacitor
 
-NET: V12_IN
-  - D1 anode (+)
-  - D2 pin1
+NET: V12_RAW
+  - F1 pin1
   - J1 V12
 
 NET: CB
@@ -95,12 +99,8 @@ NET: BOOT
   - R6 pin2
   - U1 IO9
 
-NET: CAN_TX
-  - U4 D
-  - U1 IO4
-
 NET: CAN_RX
-  - U4 R
+  - U4 RXD
   - U1 IO5
 
 NET: CANH
@@ -111,8 +111,49 @@ NET: CANL
   - U4 CANL
   - J1 CANL
 
+NET: CAN_STB
+  - R9 pin2
+  - U4 STB
+  - U1 IO6
+
+NET: V3V3
+  - R10 pin1
+  - R9 pin1
+  - C9 pin1 (+)
+  - U4 VCC
+  - R8 pin1
+  - R7 pin1
+  - R6 pin1
+  - R5 pin1
+  - C7 pin1 (+)
+  - C6 pin1 (+)
+  - U1 3V3
+  - R1 pin1
+  - C3 pin1 (+)
+  - L1 pin1 (+)
+
+NET: CAN_TX
+  - R10 pin2
+  - U4 TXD
+  - U1 IO4
+
+NET: V12_IN
+  - R11 pin1
+  - D1 anode (+)
+  - D2 pin1
+  - F1 pin2
+
+NET: V12_SENSE
+  - C10 pin1 (+)
+  - R12 pin1
+  - R11 pin2
+  - U1 IO0
+
 NET: GND
+  - C10 pin2 (-)
+  - R12 pin2
   - C9 pin2 (-)
+  - U4 SHDN
   - U4 GND
   - JP1 GND
   - C8 pin2 (-)
@@ -164,26 +205,6 @@ NET: GND
   - D2 pin2
   - J1 GND
 
-NET: V3V3
-  - R9 pin1
-  - C9 pin1 (+)
-  - U4 VCC
-  - R8 pin1
-  - R7 pin1
-  - R6 pin1
-  - R5 pin1
-  - C7 pin1 (+)
-  - C6 pin1 (+)
-  - U1 3V3
-  - R1 pin1
-  - C3 pin1 (+)
-  - L1 pin1 (+)
-
-NET: CAN_RS
-  - R9 pin2
-  - U4 RS
-  - U1 IO6
-
 
 EMPTY NET PINS:
   - J2 SBU2
@@ -193,7 +214,6 @@ EMPTY NET PINS:
   - U1 NC2
   - U1 NC3
   - U1 NC4
-  - U1 IO0
   - U1 IO1
   - U1 NC5
   - U1 IO10
@@ -209,14 +229,17 @@ EMPTY NET PINS:
   - U1 NC12
   - U1 NC13
   - U1 NC14
-  - U4 VREF
 
 COMPONENT_PINS:
 J1
-- pin1(V12): NETS(V12_IN)
+- pin1(V12): NETS(V12_RAW)
 - pin2(GND): NETS(GND)
 - pin3(CANL): NETS(CANL)
 - pin4(CANH): NETS(CANH)
+
+F1 (0466001.NRHF)
+- pin1(left): NETS(V12_RAW)
+- pin2(right): NETS(V12_IN)
 
 D2 (SMBJ18CA)
 - pin1(K): NETS(V12_IN)
@@ -304,7 +327,7 @@ U1 (ESP32-C3-MINI-1-N4)
 - pin9(NC3): NETS(U1_NC3)
 - pin10(NC4): NETS(U1_NC4)
 - pin11(GND3): NETS(GND)
-- pin12(IO0): NETS(U1_IO0)
+- pin12(IO0): NETS(V12_SENSE)
 - pin13(IO1): NETS(U1_IO1)
 - pin14(GND4): NETS(GND)
 - pin15(NC5): NETS(U1_NC5)
@@ -312,7 +335,7 @@ U1 (ESP32-C3-MINI-1-N4)
 - pin17(NC6): NETS(U1_NC6)
 - pin18(IO4): NETS(CAN_TX)
 - pin19(IO5): NETS(CAN_RX)
-- pin20(IO6): NETS(CAN_RS)
+- pin20(IO6): NETS(CAN_STB)
 - pin21(IO7): NETS(U1_IO7)
 - pin22(IO8): NETS(IO8)
 - pin23(IO9): NETS(BOOT)
@@ -387,15 +410,15 @@ JP1
 - pin1(BOOT): NETS(BOOT)
 - pin2(GND): NETS(GND)
 
-U4 (SN65HVD230DR)
-- pin1(D): NETS(CAN_TX)
+U4 (TCAN3414DR)
+- pin1(TXD): NETS(CAN_TX)
 - pin2(GND): NETS(GND)
 - pin3(VCC): NETS(V3V3)
-- pin4(R): NETS(CAN_RX)
-- pin5(VREF): NETS(U4_VREF)
+- pin4(RXD): NETS(CAN_RX)
+- pin5(SHDN): NETS(GND)
 - pin6(CANL): NETS(CANL)
 - pin7(CANH): NETS(CANH)
-- pin8(RS): NETS(CAN_RS)
+- pin8(STB): NETS(CAN_STB)
 
 C9 (100nF cap0402_nonpolarized)
 - pin1(anode, pos, left): NETS(V3V3)
@@ -403,4 +426,20 @@ C9 (100nF cap0402_nonpolarized)
 
 R9 (10kΩ res0402)
 - pin1(anode, pos, left): NETS(V3V3)
-- pin2(cathode, neg, right): NETS(CAN_RS)
+- pin2(cathode, neg, right): NETS(CAN_STB)
+
+R10 (10kΩ res0402)
+- pin1(anode, pos, left): NETS(V3V3)
+- pin2(cathode, neg, right): NETS(CAN_TX)
+
+R11 (220kΩ res0402)
+- pin1(anode, pos, left): NETS(V12_IN)
+- pin2(cathode, neg, right): NETS(V12_SENSE)
+
+R12 (22kΩ res0402)
+- pin1(anode, pos, left): NETS(V12_SENSE)
+- pin2(cathode, neg, right): NETS(GND)
+
+C10 (100nF cap0402_nonpolarized)
+- pin1(anode, pos, left): NETS(V12_SENSE)
+- pin2(cathode, neg, right): NETS(GND)

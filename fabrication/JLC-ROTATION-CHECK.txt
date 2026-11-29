@@ -1,10 +1,10 @@
-JLC pick-and-place rotation check (2026-11-29T11:10Z)
+JLC pick-and-place rotation check (2026-11-29T11:47Z)
 tscircuit could not verify the CPL rotation of these parts. Check each one
 by eye in JLC's order preview (pin-1 mark / orientation) before paying:
 
-  L1   CPL: L1,1.930mm,-6.700mm,Top,180
+  L1   CPL: L1,1.930mm,-6.750mm,Top,180
        (incompatible_pin1_locations)  -> non-polar inductor; pin-1 label mismatch only. Any 180-degree flip is harmless
   U1   CPL: U1,11.900mm,0.000mm,Top,270
        (missing_pin1_location)  -> no pin1_location in the EasyEDA import; check the antenna end points off the right board edge (+X) and pin 1 (GND) is at the top-right of the pad ring
-  U4   CPL: U4,1.500mm,2.000mm,Top,90
-       (incompatible_pin1_locations)  -> tscircuit labels pin 1 "leftside_bottom", JLC "bottomside_left" (the pads are standard SOIC, pin 1 bottom-left, CCW); check the pin-1 dot lands on the pad wired to CAN_TX (U4.D)
+  U4   CPL: U4,1.500mm,2.050mm,Top,90
+       (incompatible_pin1_locations)  -> TCAN3414DR (SOIC-8). tscircuit labels pin 1 "leftside_bottom", JLC "bottomside_left" (the pads are standard SOIC, pin 1 bottom-left, CCW); check the pin-1 dot lands on the pad wired to CAN_TX (U4.TXD, bottom of the right-hand column, nearest the module)

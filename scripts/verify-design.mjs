@@ -17,6 +17,11 @@
  *  5. No mounting holes or slots (the enclosure clamps the board edges).
  *  6. Netlist: CAN, USB, CC, strapping pull-ups (to V3V3), EN RC, diode
  *     polarity, TVS on the pigtail side of the SS34, no CANH-CANL bridge.
+ *  6b. Bike-side protection: the pigtail 12 V reaches the board only through
+ *     F1 (<= 2 A fuse); only F1, D1, D2 and R11 touch V12_IN; U4 is the
+ *     +/-58 V TCAN3414 with STB and TXD pulled up to V3V3 (standby and
+ *     recessive by default) and SHDN on GND; the 12 V sense divider on an
+ *     ADC1 pin stays <= 3.0 V at the TVS clamp voltage.
  *  7. 3V3 regulation: R1 senses V3V3 and the worst-case output
  *     VFB(0.74-0.79 V) x (1 + R1/R2), 1 % resistors, stays within 3.0-3.6 V.
  *  8. C1 (buck input) is rated >= 1.25 x the SMBJ18CA clamp voltage.
@@ -228,6 +233,9 @@ const rectZone = (bb) => ({
 })
 const keepoutBox = (k) => ({ minX: k.center.x - k.width / 2, maxX: k.center.x + k.width / 2, minY: k.center.y - k.height / 2, maxY: k.center.y + k.height / 2 })
 
+const R_TOL = 0.01 // 1 % resistors
+const TVS_CLAMP_V = 29.2 // SMBJ18CA Vc at Ipp
+
 // ------------------------------------------------------------- netlist ----
 const ports = byType("source_port")
 const portById = new Map(ports.map((p) => [p.source_port_id, p]))
@@ -386,13 +394,17 @@ const MAJOR = ["J1", "J2", "U1", "U2", "U4", "D1", "D2", "L1"]
 
 // ------------------------------------------------- 6. netlist -------------
 expectNet("U1", "IO4", "CAN_TX")
-expectNet("U4", "D", "CAN_TX")
+expectNet("U4", "TXD", "CAN_TX")
 expectNet("U1", "IO5", "CAN_RX")
-expectNet("U4", "R", "CAN_RX")
-expectNet("U1", "IO6", "CAN_RS")
-expectNet("U4", "RS", "CAN_RS")
+expectNet("U4", "RXD", "CAN_RX")
+expectNet("U1", "IO6", "CAN_STB")
+expectNet("U4", "STB", "CAN_STB")
+expectNet("U4", "SHDN", "GND")
+// bus-safe defaults: standby (driver off) and recessive TXD until firmware acts
 expectNet("R9", "pin1", "V3V3")
-expectNet("R9", "pin2", "CAN_RS")
+expectNet("R9", "pin2", "CAN_STB")
+expectNet("R10", "pin1", "V3V3")
+expectNet("R10", "pin2", "CAN_TX")
 expectNet("U1", "IO19", "USB_DP")
 expectNet("U1", "IO18", "USB_DM")
 for (const p of ["DP1", "DP2"]) expectNet("J2", p, "USB_DP")
@@ -451,9 +463,59 @@ const res120 = byType("source_component").filter((c) => c.ftype === "simple_resi
 if (res120.length) fail(`found 120R resistor(s): ${res120.map((c) => c.name)}`)
 log(`Netlist: CAN/USB/CC wiring, strapping pull-ups to V3V3, diode polarity (${DIODES.map((d) => d[0]).join(",")}), TVS on V12_IN`)
 
+// ------------------------------------------------- 6b. bike-side protection
+// Nothing on this board may load the bike's 12 V (diag fuse shared with the
+// ABS unit and dash) or its CAN bus, even when a part here fails.
+const FUSE_MAX_A = 2
+const CAN_XCVR_LCSC = "C22396693" // TCAN3414DR: +/-58 V bus fault, 3.3 V
+const ADC1_PINS = ["IO0", "IO1", "IO2", "IO3", "IO4"]
+const SENSE_MAX_V = 3.0
+{
+  const comp = (ref) => [...comps.values()].find((c) => c.name === ref)
+  const netMembers = (net) =>
+    ports
+      .filter((p) => keyToNet.get(p.subcircuit_connectivity_map_key) === net)
+      .map((p) => `${comps.get(p.source_component_id)?.name}.${p.name}`)
+  // 1. fuse first
+  const f1 = comp("F1")
+  const raw = netMembers("V12_RAW")
+  if (!f1) fail("F1 (input fuse) missing")
+  else {
+    const amps = f1.current_rating_amps
+    if (!(amps <= FUSE_MAX_A)) fail(`F1 current rating ${amps} A must be <= ${FUSE_MAX_A} A`)
+    const f1Nets = new Set(ports.filter((p) => p.source_component_id === f1.source_component_id).map((p) => keyToNet.get(p.subcircuit_connectivity_map_key)))
+    if (!(f1Nets.has("V12_RAW") && f1Nets.has("V12_IN"))) fail(`F1 must join V12_RAW to V12_IN (got ${[...f1Nets]})`)
+  }
+  expectNet("J1", "V12", "V12_RAW")
+  const rawOthers = raw.filter((m) => !/^(J1|F1)\./.test(m))
+  if (raw.length !== 2 || rawOthers.length) fail(`V12_RAW (pigtail 12 V before F1) must hold only J1.V12 and F1, got ${raw.join(", ")}`)
+  const allowedIn = new Set(["F1", "D1", "D2", "R11"])
+  const strayIn = netMembers("V12_IN").filter((m) => !allowedIn.has(m.split(".")[0]))
+  if (strayIn.length) fail(`only F1, D1, D2 and R11 may touch V12_IN, found ${strayIn.join(", ")}`)
+  // 2. CAN transceiver
+  const u4 = comp("U4")
+  if (!(u4?.supplier_part_numbers?.jlcpcb ?? []).includes(CAN_XCVR_LCSC)) fail(`U4 must be the TCAN3414DR (${CAN_XCVR_LCSC}, +/-58 V bus fault protection)`)
+  // 3. 12 V sense
+  expectNet("R11", "pin1", "V12_IN")
+  expectNet("R11", "pin2", "V12_SENSE")
+  expectNet("R12", "pin1", "V12_SENSE")
+  expectNet("R12", "pin2", "GND")
+  expectNet("C10", "pin1", "V12_SENSE")
+  expectNet("C10", "pin2", "GND")
+  const adc = ADC1_PINS.filter((p) => portNet("U1", p) === "V12_SENSE")
+  if (adc.length !== 1) fail(`V12_SENSE must reach exactly one ADC1 pin of U1 (${ADC1_PINS.join("/")}), got ${adc.join(",") || "none"}`)
+  const r11 = comp("R11")?.resistance
+  const r12 = comp("R12")?.resistance
+  if (!r11 || !r12) fail("R11/R12 resistance missing")
+  else {
+    const vmax = (TVS_CLAMP_V * r12 * (1 + R_TOL)) / (r12 * (1 + R_TOL) + r11 * (1 - R_TOL))
+    if (vmax > SENSE_MAX_V) fail(`12 V sense reads ${vmax.toFixed(2)} V at the ${TVS_CLAMP_V} V TVS clamp (> ${SENSE_MAX_V} V)`)
+    log(`Bike side: F1 ${f1?.current_rating_amps} A fuse first (V12_RAW = ${raw.join(" + ")}); U4 = TCAN3414; STB/TXD pulled up; 12 V sense ${r11 / 1000}k/${r12 / 1000}k on ${adc[0]} reads <= ${vmax.toFixed(2)} V at ${TVS_CLAMP_V} V`)
+  }
+}
+
 // ------------------------------------------------- 7. 3V3 regulation ------
 const VFB = { min: 0.74, typ: 0.765, max: 0.79 } // LV284 datasheet SNVSA23B, 6.5
-const R_TOL = 0.01
 const VOUT_LIMITS = { min: 3.0, max: 3.6 } // ESP32-C3 supply range
 {
   expectNet("U2", "FB", "FB")
@@ -476,7 +538,6 @@ const VOUT_LIMITS = { min: 3.0, max: 3.6 } // ESP32-C3 supply range
 }
 
 // ------------------------------------------------- 8. C1 voltage rating ---
-const TVS_CLAMP_V = 29.2 // SMBJ18CA Vc at Ipp
 {
   expectNet("C1", "pin1", "VIN_P")
   const c1 = [...comps.values()].find((c) => c.name === "C1")

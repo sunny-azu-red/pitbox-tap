@@ -2,6 +2,61 @@
 
 Non-obvious choices for the KTM BLE odometer board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## Rev 7 (2026-11-29): bike-safe 12 V and CAN interface
+
+Requirement from the owner: nothing on this board may affect the bike (fuses, CAN bus, battery), and the bike is under warranty. CAN transmit stays physically possible so firmware can request the odometer if it has to.
+
+### F1: 1 A fast fuse ahead of everything
+- **Decision:** Littelfuse 0466001.NRHF (C151135, 1206, 63 V, Extended). Order: J1.V12 → `V12_RAW` → F1 → `V12_IN` → TVS, SS34 and the sense divider.
+- **Why:**
+  - The diag-port supply is fuse 7 (10 A) on the RC 390 platform, shared with the ABS unit and the dash. A short here (a cracked C1, a failed TVS) must open our fuse, not the bike's.
+  - Melting I²t is 0.042 A²s, against about 0.001 A²s of C1 hot-plug inrush. A 1 A fast fuse clears a hard short in milliseconds.
+  - A one-time fuse was chosen over a PTC: a tripped PTC keeps drawing current from the battery, but an open fuse draws nothing.
+- **Placement:** J1's silkscreen labels fill x −15.1 to −12.7. F1 stands vertical just right of them, and D1 and D2 moved right by 2.5 and 1.45 mm.
+- **Don't:** connect anything to `V12_RAW` except J1 and F1. `verify-design.mjs` checks this.
+
+### Rev 7 placement
+- **Moved:**
+  - D1 and D2 moved right for F1. BOOT pads JP1 moved to x 1.55 so the 12 V sense cluster (R11/R12/C10 at y 6.6) and its labels fit.
+  - R10 sits under U4.
+- **Search:** a parallel nudge search (30 rounds) settled BUCK.y at 0.05 (the cluster moved as one unit, so the hot loop is unchanged at 7.7 mm²), with small shifts of U4, R7, R10 and R11.
+- **Result:** 0 build errors, no shorts, 0 pcb-style issues, minimum clearance 0.151 mm, 51 vias.
+
+### U4: TCAN3414DR instead of SN65HVD230
+- **Decision:** TI TCAN3414DR (C22396693, Extended, 629 in stock). It's the same SOIC-8 footprint on the same pads.
+  - TXD ← IO4, with R10 10k pull-up.
+  - RXD → IO5.
+  - STB ← IO6, with R9 10k pull-up.
+  - SHDN → GND.
+- **Why:**
+  - The HVD230's bus pins only tolerate −4 to +16 V. A lost pigtail ground pulls the board up towards 12 V relative to the bus, and so would a CAN wire shorted to 12 V or a 24 V jump start. Its clamp diodes would then load the bike's bus.
+  - The TCAN3414 has ±58 V bus fault protection, ±30 V common mode, ±10 kV IEC 61000-4-2 on the bus pins, and is passive when unpowered (5 µA). It runs from 3.3 V, so no 5 V rail is needed.
+- **Rejected:**
+  - TCAN337/TCAN330: they have a silent pin, but only ±14 V fault protection.
+  - MAX33053E: ±65 V and a silent pin, but 10 in stock at about $14.
+  - TJA1051/SIT1051/TCAN1051HV: need a 5 V rail.
+- **No external CAN ESD diode:** the transceiver's own IEC rating covers it, and an extra diode across the bus is one more part that could fail short.
+- **Bus-safe defaults:** STB high means standby with the driver off; TXD high means recessive. The internal pull-ups are only a failsafe, so TI advises external ones, and R9/R10 are those.
+
+### Transmit kept possible (owner's decision)
+- Hard-wiring TXD recessive, or fitting a silent-mode transceiver, was offered and declined. If the 2021 bike doesn't broadcast the odometer, firmware has to send a request, and boards that can't transmit would be useless.
+- Restrictions live in firmware: see SPEC.md, "Firmware requirements".
+
+### 12 V sense
+- **Decision:** R11 220k (C25767, preferred) / R12 22k (C25768, Basic), with C10 100 nF, into IO0 (ADC1_CH0). It senses V12_IN, which is behind F1.
+- **Why:**
+  - The diag 12 V is probably permanent. Firmware needs the battery voltage to stop before it drains the battery, and to see charging voltage.
+  - The ratio is 11. 29.2 V reads at most 2.70 V, within the ADC's 11 dB range, and the pin can never see 3.3 V.
+  - It draws about 57 µA.
+  - The whole divider sits at the 12 V end, so the long trace to the module carries only a 220k-limited signal.
+- **Rejected:** a hardware UVLO on the buck's SHDN pin. USB-only bench power (about 4.3 V on VIN_P) has to keep working too, and D5's reverse leakage into VBUS made a combined divider unreliable.
+
+### Rev 6 electrical review (done before rev 7, no changes needed)
+- **Checked against the LV284 datasheet:** pin map, SHDN tied to VIN, 95 ns minimum on-time (about 160 ns at the 29.2 V clamp), 45 V abs max, inductor ripple (about 0.17 A), and output capacitance (about 13 µF effective, inside 4.7–100 µF).
+- **Pin maps:** the ESP32, USB-C and CAN pin maps are correct.
+- **BOM:** all LCSC codes resolve to the intended parts.
+- **Accepted small items:** USB pair lengths differ by 5 mm; VIN_P has a 0.38 mm neck; U4's label sits on its body; L1 saturates at 1.22 A; the bench-only USB port has no ESD diode.
+
 ## Rev 6 (2026-11-29): fixes from an independent review
 
 ### Single power path: USB feeds the buck, no LDO
@@ -50,7 +105,7 @@ Non-obvious choices for the KTM BLE odometer board and why they were made. Newes
   - Short hand routes in places nothing else needs, like the buck internals, have been reliable.
 
 ### USB D+/D- routing
-- **Decision:** The pair is autorouted. The unbroken buck pours steer it into the lane along the bottom edge, below the buck. Result: 2 vias each, both 0.15 mm wide, lengths D+ 35.8 mm and D- 30.5 mm.
+- **Decision:** The pair is autorouted. The unbroken buck pours steer it into the lane along the bottom edge, below the buck. Result: 2 vias each, both 0.15 mm wide (still true in rev 7). Rev 6 lengths were D+ 35.8 mm and D- 30.5 mm; rev 7 re-routed them along the same lane.
 - **Why:**
   - A `<differentialpair>` can't be used: it needs exactly one 2-pad trace per side, and the USB-C A/B-row bridge makes each net three pads.
   - The 0.15 mm width is needed for the A/B bridges between 0.5 mm-pitch pads.
@@ -77,7 +132,7 @@ Non-obvious choices for the KTM BLE odometer board and why they were made. Newes
   - Board props set both the router targets and the DRC limits, so they can't be raised without also raising DRC.
   - A higher `<autoroutingphase>` target made the router run out of iterations. `autorouterEffortLevel` had no effect.
   - At a 0.15 mm margin the wrapper reproduces the stock routing exactly.
-- **Extra check:** `verify-design.mjs` measures true copper geometry (round-capped traces, pads, vias). The built-in DRC and `tsci check shorts` missed a 17 µm GND-via-on-VIN_P overlap in one build. Rev 6 minimum: 0.159 mm.
+- **Extra check:** `verify-design.mjs` measures true copper geometry (round-capped traces, pads, vias). The built-in DRC and `tsci check shorts` missed a 17 µm GND-via-on-VIN_P overlap in one build. Rev 6 minimum: 0.159 mm. Rev 7 minimum: 0.151 mm (C8.pin1 to a V3V3 trace), with 51 vias.
 - **Placement:** this placement came from a parallel nudge search over the small parts. The router is deterministic but chaotic: moving C6 by 0.3 mm re-routed the board into two clearance violations. After any placement change, rerun every gate.
 - **Known deviation:** VIN_P is 0.5 mm from D1 to D5. Between D5 and U2.N_SHDN it narrows to 0.38 to 0.44 mm for about 1.5 mm, plus a 0.06 mm-long neck at the SHDN pad entry. That is fine for under 0.5 A.
 
@@ -89,7 +144,7 @@ Non-obvious choices for the KTM BLE odometer board and why they were made. Newes
 ### JLC rotation acknowledgements
 - **Decision:** `scripts/jlc-rotation-ack.txt` lists the parts tscircuit can't verify: U1, U4, L1. `export-fab.sh` and `verify-design.mjs` fail on any other unverified part.
 - **Why:**
-  - U4's pads are a standard SOIC (pin 1 bottom-left, counter-clockwise); only the footprint's pin-1 label disagrees with JLC's.
+  - U4's pads are a standard SOIC (pin 1 bottom-left, counter-clockwise); only the footprint's pin-1 label disagrees with JLC's. That is still true for the rev 7 TCAN3414 import, which uses the same footprint.
   - U1 has no pin-1 metadata.
   - L1 is non-polar.
 - **CPL position:** CPL "Mid X/Y" is the EasyEDA footprint origin, not tscircuit's pad bounding-box centre. They differ only for J2, by 0.425 mm.

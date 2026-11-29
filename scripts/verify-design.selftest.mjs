@@ -52,6 +52,19 @@ const cases = [
   ["divider gives an out-of-range rail", (cj) => (comp(cj, "R1").resistance = 47000), "3V3 rail worst case"],
   ["C1 under-rated", (cj) => (comp(cj, "C1").max_voltage_rating = 25), "C1 rated 25 V"],
   ["TVS after the SS34", setNet("D2", "K", "VIN_P"), "D2.K expected on V12_IN"],
+  // bike-side protection (rev 7)
+  ["part ahead of the fuse", setNet("D2", "K", "V12_RAW"), "V12_RAW (pigtail 12 V before F1) must hold only"],
+  ["fuse rated too high", (cj) => (comp(cj, "F1").current_rating_amps = 5), "F1 current rating 5 A"],
+  ["stray load on V12_IN", setNet("C9", "pin1", "V12_IN"), "only F1, D1, D2 and R11 may touch V12_IN"],
+  ["CAN transceiver swapped back to a +/-16 V part", (cj) => (comp(cj, "U4").supplier_part_numbers = { jlcpcb: ["C12084"] }), "U4 must be the TCAN3414DR"],
+  ["STB pull-up missing", setNet("R9", "pin1", "GND"), "R9.pin1 expected on V3V3"],
+  ["TXD pull-up missing", setNet("R10", "pin2", "V3V3"), "R10.pin2 expected on CAN_TX"],
+  ["transceiver SHDN not grounded", setNet("U4", "SHDN", "V3V3"), "U4.SHDN expected on GND"],
+  ["12 V sense over the ADC range", (cj) => (comp(cj, "R12").resistance = 100000), "12 V sense reads"],
+  ["12 V sense on a non-ADC pin", (cj) => {
+    setNet("U1", "IO0", "GND")(cj)
+    setNet("U1", "IO7", "V12_SENSE")(cj)
+  }, "V12_SENSE must reach exactly one ADC1 pin"],
   ["EPAD vias missing", (cj) => {
     const o = pcbComp(cj, "U1").footprint_origin
     const keep = (e) => !(e.type === "pcb_via" && Math.abs(e.x - o.x) < 4.5 && Math.abs(e.y - o.y) < 4.5)
