@@ -53,6 +53,31 @@ class ProbeSimTest {
         assertFalse(a6.ok)
         assertEquals("NO DATA", a6.text)
         assertEquals("0 km/h", p.readPid(0x0D).text)
+        val vin = p.readVin()
+        assertTrue(vin.ok)
+        assertEquals("VBKTEST3902100001", vin.text)
+    }
+
+    @Test fun `VIN only through UDS 22 F190`() = withSim(SimScenario.A6_SUPPORTED) { p, sim, _ ->
+        p.init()
+        val vin = p.readVin()
+        assertTrue(vin.ok)
+        assertEquals("VBKTEST1290S2024X", vin.text)
+        assertTrue("0902" in sim.executed && "22F190" in sim.executed)
+    }
+
+    @Test fun `run all - one summary that pairs the odometer with the VIN`() = withSim(SimScenario.GEN2_390) { p, sim, logs ->
+        val s = p.runAll("390-2021", listenMs = 1_500, perBucketMs = 150)
+        assertEquals(2143.0, s.odo55A!!, 0.5)
+        assertFalse(s.a6Supported)
+        assertEquals("VBKTEST3902100001", s.vin.text)
+        val summary = logs.last { it.startsWith("SUMMARY") }
+        assertTrue(summary, summary.contains("bike=390-2021") && summary.contains("VIN=VBKTEST3902100001") && summary.contains("0x55A=2143"))
+        // the passive part ran before the first bus request
+        val firstRequest = sim.executed.indexOfFirst { !it.startsWith("AT") }
+        assertTrue(sim.executed.subList(0, firstRequest).contains("ATMA"))
+        // and every bus request was a read-only one
+        assertTrue(sim.executed.filter { !it.startsWith("AT") }.all { Elm.checkManual(it).ok })
     }
 
     @Test fun `bike without a broadcast but with PID A6`() = withSim(SimScenario.A6_SUPPORTED) { p, sim, _ ->
@@ -75,6 +100,7 @@ class ProbeSimTest {
         assertTrue(p.discoverIds(50).ids.isEmpty())
         assertTrue(p.supportedPids().isEmpty())
         assertFalse(p.readPid(0xA6).ok)
+        assertFalse(p.readVin().ok)
     }
 
     @Test fun `unfiltered monitor hits BUFFER FULL and the link recovers`() = withSim(SimScenario.GEN2_390, bufferFullAfter = 50) { p, sim, _ ->
@@ -89,9 +115,9 @@ class ProbeSimTest {
 
     @Test fun `a hung command times out and the link resyncs`() = withSim(SimScenario.GEN2_390.copy(hangOn = setOf("0902"))) { p, _, logs ->
         p.init()
-        val vin = p.readVin()
-        assertFalse(vin.ok)
-        assertEquals("timeout", vin.text)
+        val vin = p.readVin() // 0902 hangs; 22F190 still answers
+        assertTrue(vin.ok)
+        assertEquals("VBKTEST3902100001", vin.text)
         assertTrue(p.cmd("ATI").any { it.contains("ELM327") })
         assertTrue(logs.any { it.contains("resynced") })
     }

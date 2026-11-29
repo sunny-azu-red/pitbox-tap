@@ -66,6 +66,59 @@ object Elm {
         return out
     }
 
+    /**
+     * Reassemble ISO-TP (ISO 15765-2) replies printed with headers on and CAN
+     * auto-formatting on: "7E8 10 14 49 02 01 ..." (first frame), "7E8 21 ..."
+     * (consecutive frames) or "7E8 06 41 ..." (single frame). Returns the
+     * payload per responding ECU header, in arrival order.
+     */
+    fun isoTpPayloads(raw: String): Map<Int, List<Int>> {
+        val acc = linkedMapOf<Int, MutableList<Int>>()
+        val want = mutableMapOf<Int, Int>()
+        for (line in lines(raw)) {
+            val toks = line.trim().split(Regex("\\s+"))
+            if (toks.size < 2 || toks[0].length != 3) continue
+            val t = hexTokens(line) ?: continue
+            val header = t[0]
+            val pci = t[1]
+            when (pci shr 4) {
+                0 -> { acc[header] = t.drop(2).take(pci and 0x0F).toMutableList(); want[header] = pci and 0x0F }
+                1 -> if (t.size >= 3) { want[header] = ((pci and 0x0F) shl 8) or t[2]; acc[header] = t.drop(3).toMutableList() }
+                2 -> acc[header]?.addAll(t.drop(2))
+            }
+        }
+        return acc.mapValues { (h, d) -> d.take(want[h] ?: d.size) }
+    }
+
+    /** A plausible VIN: 17 characters, digits and capitals without I, O, Q. */
+    fun isVin(s: String) = s.length == 17 && s.all { it.isDigit() || (it in 'A'..'Z' && it !in "IOQ") }
+
+    /**
+     * VIN from a mode 09 PID 02 payload ("49 02 01" + 17 ASCII bytes) or a
+     * UDS ReadDataByIdentifier F190 payload ("62 F1 90" + 17 ASCII bytes).
+     */
+    fun vinFrom(payload: List<Int>): String? {
+        val body = when {
+            payload.size >= 3 && payload[0] == 0x49 && payload[1] == 0x02 -> payload.drop(if (payload.size >= 20) 3 else 2)
+            payload.size >= 3 && payload[0] == 0x62 && payload[1] == 0xF1 && payload[2] == 0x90 -> payload.drop(3)
+            else -> return null
+        }
+        val s = body.filter { it in 0x20..0x7E }.map { it.toChar() }.joinToString("").trim().takeLast(17)
+        return s.takeIf(::isVin)
+    }
+
+    /** Negative response ("7F <service> <code>") in a payload, as text, or null. */
+    fun negative(payload: List<Int>): String? {
+        if (payload.size < 3 || payload[0] != 0x7F) return null
+        val why = mapOf(0x11 to "service not supported", 0x12 to "sub-function not supported", 0x13 to "bad length",
+            0x22 to "conditions not correct", 0x31 to "request out of range", 0x33 to "security access denied",
+            0x7F to "service not supported in this session")
+        return "negative response to service %02X: %s".format(payload[1], why[payload[2]] ?: "code %02X".format(payload[2]))
+    }
+
+    /** Printable-ASCII view of frame data ('.' for anything else), to spot text such as a VIN. */
+    fun ascii(data: List<Int>) = data.joinToString("") { if (it in 0x20..0x7E) it.toChar().toString() else "." }
+
     /** SAE J1979 PID A6 (odometer): 4 bytes, unsigned, 0.1 km per bit. */
     fun odometerA6(payload: List<Int>): Double? {
         if (payload.size < 4) return null

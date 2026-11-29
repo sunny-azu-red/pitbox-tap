@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     private val uiLines = ArrayDeque<String>()
     private var uiDirty = false
 
+    @Volatile private var bikeTag = ""
+
     private val likely = Regex("vlink|vgate|obd|elm|v-link|icar|unnamed obd", RegexOption.IGNORE_CASE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +76,11 @@ class MainActivity : Activity() {
         logView = findViewById(R.id.log)
         logScroll = findViewById(R.id.logScroll)
         bike = findViewById(R.id.bike)
+        bike.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { bikeTag = s?.toString()?.trim().orEmpty() }
+        })
         sim = findViewById(R.id.sim)
         scenario = findViewById(R.id.scenario)
 
@@ -99,6 +106,12 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnShare).setOnClickListener { shareLog() }
 
         actionButtons = listOf(
+            button(R.id.btnAll, "Run all") { p ->
+                val tag = bikeTag
+                val s = p.runAll(tag) { step -> setStatus("Running: $step", "$tag · don't start the engine during Discover unless you want a running-engine capture") }
+                val odo = s.odo55A?.let { "%.1f km".format(it) } ?: s.a6?.takeIf { it.ok }?.text ?: "no odometer"
+                setStatus(odo, "VIN ${if (s.vin.ok) s.vin.text else "not available"} · ${s.ids} CAN IDs · Share log now")
+            },
             button(R.id.btnInit, "Init") { p ->
                 val r = p.init()
                 setStatus(if (r.ok) "Adapter ready" else "Init failed", "${r.version} · battery ${r.volts} · silent monitor ${if (r.silentMonitor) "on" else "unsupported"}")
@@ -256,7 +269,7 @@ class MainActivity : Activity() {
         stopScan()
         run("Connect", needLink = false) {
             disconnect()
-            log.start(bike.text.toString())
+            log.start(bikeTag)
             log.line("Connecting to $name ${device.address}")
             setStatus("Connecting…", name)
             val l = BleElmLink.connect(this, device, log::line)
@@ -269,7 +282,7 @@ class MainActivity : Activity() {
     private fun connectSim() {
         run("Connect sim", needLink = false) {
             disconnect()
-            log.start(bike.text.toString().ifBlank { "SIM" })
+            log.start(bikeTag.ifBlank { "SIM" })
             val sc = SimScenario.ALL[scenario.selectedItemPosition.coerceAtLeast(0)]
             val l = SimElmLink(sc, log::line)
             link = l

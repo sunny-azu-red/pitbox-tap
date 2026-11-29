@@ -19,6 +19,10 @@ data class SimScenario(
     /** Commands the adapter never answers (to test timeout handling). */
     val hangOn: Set<String> = emptySet(),
     val volts: String = "12.6V",
+    /** VIN, answered as a multi-frame ISO-TP reply. */
+    val vin: String? = null,
+    /** true: only UDS 22 F190 answers the VIN (mode 09 says NO DATA). */
+    val vinOnlyUds: Boolean = false,
 ) {
     companion object {
         private fun odo55A(startTenthsKm: Long) = { n: Long ->
@@ -43,6 +47,7 @@ data class SimScenario(
             streams = bikeBus + Triple(0x55A, 1000L, odo55A(21430)),
             supported = setOf(0x01, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x11, 0x1C, 0x20, 0x21, 0x40, 0x42),
             pidData = mapOf(0x0D to listOf(0), 0x0C to listOf(0x0B, 0xB8)),
+            vin = "VBKTEST3902100001",
         )
 
         /** No odometer broadcast, but the ECU answers PID A6. */
@@ -51,6 +56,8 @@ data class SimScenario(
             streams = bikeBus,
             supported = setOf(0x01, 0x0C, 0x0D, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xA6),
             pidData = mapOf(0xA6 to listOf(0x00, 0x00, 0xE7, 0xB6), 0x0D to listOf(42)),
+            vin = "VBKTEST1290S2024X",
+            vinOnlyUds = true,
         )
 
         /** Ignition off / wrong pins: no traffic, no answers. */
@@ -259,6 +266,23 @@ class SimElmLink(
         return if (headers) "7E8$sep$body" else body
     }
 
+    /** Multi-frame ISO-TP reply as the ELM327 prints it with headers on. */
+    private fun isoTp(payload: List<Int>): String {
+        if (payload.size <= 7) return fmt(payload)
+        val sep = if (spaces) " " else ""
+        val hex = { b: List<Int> -> b.joinToString(sep) { "%02X".format(it) } }
+        val out = StringBuilder()
+        out.append("7E8").append(sep).append(hex(listOf(0x10 or (payload.size shr 8), payload.size and 0xFF) + payload.take(6))).append("\r")
+        var i = 6
+        var sn = 1
+        while (i < payload.size) {
+            val chunk = payload.subList(i, minOf(payload.size, i + 7))
+            out.append("7E8").append(sep).append(hex(listOf(0x20 or (sn and 0x0F)) + chunk + List(7 - chunk.size) { 0xAA })).append("\r")
+            i += 7; sn++
+        }
+        return out.toString().trimEnd('\r')
+    }
+
     private fun bitmap(base: Int): List<Int> {
         val all = scenario.supported
         val out = IntArray(4)
@@ -284,7 +308,21 @@ class SimElmLink(
                     else -> reply(prefix + "NO DATA")
                 }
             }
-            "22" -> reply(prefix + fmt(listOf(0x7F, 0x22, 0x31))) // requestOutOfRange
+            "09" -> {
+                val pid = cmd.substring(2, 4).toInt(16)
+                val vin = scenario.vin
+                when {
+                    vin == null || scenario.vinOnlyUds -> reply(prefix + "NO DATA")
+                    pid == 0x00 -> reply(prefix + fmt(listOf(0x49, 0x00, 0x54, 0x40, 0x00, 0x00))) // PIDs 02, 04, 06, 0A
+                    pid == 0x02 -> reply(prefix + isoTp(listOf(0x49, 0x02, 0x01) + vin.map { it.code }))
+                    else -> reply(prefix + "NO DATA")
+                }
+            }
+            "22" -> {
+                val vin = scenario.vin
+                if (cmd == "22F190" && vin != null) reply(prefix + isoTp(listOf(0x62, 0xF1, 0x90) + vin.map { it.code }))
+                else reply(prefix + fmt(listOf(0x7F, 0x22, 0x31))) // requestOutOfRange
+            }
             else -> reply(prefix + "NO DATA")
         }
     }

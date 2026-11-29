@@ -52,6 +52,23 @@ class ElmTest {
         assertEquals("?", Elm.errorOf(listOf("?")))
     }
 
+    @Test fun `ISO-TP VIN reassembly - mode 09 and UDS F190`() {
+        val raw = "7E8 10 14 49 02 01 56 42 4B\r7E8 21 54 45 53 54 33 39 30\r7E8 22 32 31 30 30 30 30 31\r\r"
+        val p = Elm.isoTpPayloads(raw)[0x7E8]!!
+        assertEquals(20, p.size)
+        assertEquals("VBKTEST3902100001", Elm.vinFrom(p))
+        val uds = "7E8 10 14 62 F1 90 56 42 4B\r7E8 21 54 45 53 54 31 32 39\r7E8 22 30 53 32 30 32 34 58\r"
+        assertEquals("VBKTEST1290S2024X", Elm.vinFrom(Elm.isoTpPayloads(uds)[0x7E8]!!))
+    }
+
+    @Test fun `negative responses and junk are not a VIN`() {
+        val p = Elm.isoTpPayloads("7E8 03 7F 22 31\r")[0x7E8]!!
+        assertNull(Elm.vinFrom(p))
+        assertEquals("negative response to service 22: request out of range", Elm.negative(p))
+        assertFalse(Elm.isVin("VBKTEST390210000I")) // I is not allowed
+        assertFalse(Elm.isVin("SHORT"))
+    }
+
     @Test fun `allowlist accepts read-only commands`() {
         for (c in listOf("01A6", "01 0D", "0100", "0902", "22F190", "22 F1 90", "ATSH7E0", "ATI", "ATRV", "ATCRA 55A"))
             assertTrue(c, Elm.checkManual(c).ok)
