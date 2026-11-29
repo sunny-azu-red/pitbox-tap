@@ -1,23 +1,19 @@
 COMPONENTS:
  - J1: J1, source_component
- - D1: D1, source_component
  - D2: SMBJ18CA
- - C1: 10uF cap0805_nonpolarized capacitor
+ - D1: D1, source_component
+ - C1: 10uF cap1206_nonpolarized capacitor
  - U2: LV2843DDCR
  - C2: 100nF cap0402_nonpolarized capacitor
  - D3: D3, source_component
  - L1: L1, source_component
  - C3: 10uF cap0805_nonpolarized capacitor
- - R1: 12kΩ res0402 resistor
- - R2: 3.3kΩ res0402 resistor
- - D4: D4, source_component
+ - R1: 33kΩ res0402 resistor
+ - R2: 10kΩ res0402 resistor
  - J2: J2, source_component
  - R3: 5.1kΩ res0402 resistor
  - R4: 5.1kΩ res0402 resistor
  - D5: D5, source_component
- - C4: 1uF cap0402_nonpolarized capacitor
- - U3: ME6211C33M5G-N
- - C5: 1uF cap0402_nonpolarized capacitor
  - U1: ESP32-C3-MINI-1-N4
  - C6: 10uF cap0603_nonpolarized capacitor
  - C7: 100nF cap0402_nonpolarized capacitor
@@ -33,35 +29,23 @@ COMPONENTS:
 
 NET: V12_IN
   - D1 anode (+)
+  - D2 pin1
   - J1 V12
 
-NET: VIN_P
-  - U2 N_SHDN
-  - U2 VIN
-  - C1 pin1 (+)
-  - D2 pin1
-  - D1 cathode (-)
-
 NET: CB
-  - C2 pin1 (+)
   - U2 CB
+  - C2 pin1 (+)
 
 NET: SW
-  - L1 pin2 (-)
-  - D3 cathode (-)
-  - C2 pin2 (-)
   - U2 SW
+  - D3 cathode (-)
+  - L1 pin2 (-)
+  - C2 pin2 (-)
 
 NET: FB
   - R2 pin1
   - R1 pin2
   - U2 FB
-
-NET: VBUCK
-  - D4 anode (+)
-  - R1 pin1
-  - C3 pin1 (+)
-  - L1 pin1 (+)
 
 NET: CC1
   - R3 pin1
@@ -76,11 +60,12 @@ NET: VBUS
   - J2 VBUS2
   - J2 VBUS1
 
-NET: VBUS_D
-  - U3 CE
-  - U3 VIN
-  - C4 pin1 (+)
+NET: VIN_P
   - D5 cathode (-)
+  - C1 pin1 (+)
+  - D1 cathode (-)
+  - U2 VIN
+  - U2 N_SHDN
 
 NET: USB_DM
   - U1 IO18
@@ -133,15 +118,15 @@ NET: GND
   - C8 pin2 (-)
   - C7 pin2 (-)
   - C6 pin2 (-)
+  - U1 GND30
+  - U1 GND29
+  - U1 GND28
+  - U1 GND27
+  - U1 GND26
+  - U1 GND25
+  - U1 GND24
+  - U1 GND23
   - U1 GND22
-  - U1 pin49_internal_1
-  - U1 pin49_internal_2
-  - U1 pin49_internal_3
-  - U1 pin49_internal_4
-  - U1 pin49_internal_5
-  - U1 pin49_internal_6
-  - U1 pin49_internal_7
-  - U1 pin49_internal_8
   - U1 GND21
   - U1 GND20
   - U1 GND19
@@ -163,9 +148,6 @@ NET: GND
   - U1 GND3
   - U1 GND2
   - U1 GND1
-  - C5 pin2 (-)
-  - U3 VSS
-  - C4 pin2 (-)
   - R4 pin2
   - R3 pin2
   - J2 EH4
@@ -176,8 +158,8 @@ NET: GND
   - J2 GND1
   - R2 pin2
   - C3 pin2 (-)
-  - D3 anode (+)
   - U2 GND
+  - D3 anode (+)
   - C1 pin2 (-)
   - D2 pin2
   - J1 GND
@@ -193,9 +175,9 @@ NET: V3V3
   - C7 pin1 (+)
   - C6 pin1 (+)
   - U1 3V3
-  - C5 pin1 (+)
-  - U3 VOUT
-  - D4 cathode (-)
+  - R1 pin1
+  - C3 pin1 (+)
+  - L1 pin1 (+)
 
 NET: CAN_RS
   - R9 pin2
@@ -206,7 +188,6 @@ NET: CAN_RS
 EMPTY NET PINS:
   - J2 SBU2
   - J2 SBU1
-  - U3 NC
   - U1 NC1
   - U1 IO3
   - U1 NC2
@@ -237,15 +218,15 @@ J1
 - pin3(CANL): NETS(CANL)
 - pin4(CANH): NETS(CANH)
 
+D2 (SMBJ18CA)
+- pin1(K): NETS(V12_IN)
+- pin2(A): NETS(GND)
+
 D1 (SS34)
 - pin1(cathode, neg, left): NETS(VIN_P)
 - pin2(anode, pos, right): NETS(V12_IN)
 
-D2 (SMBJ18CA)
-- pin1(K): NETS(VIN_P)
-- pin2(A): NETS(GND)
-
-C1 (10uF cap0805_nonpolarized)
+C1 (10uF cap1206_nonpolarized)
 - pin1(anode, pos, left): NETS(VIN_P)
 - pin2(cathode, neg, right): NETS(GND)
 
@@ -266,24 +247,20 @@ D3 (1N5819WS)
 - pin2(anode, pos, right): NETS(GND)
 
 L1 (MSS6132T-223MLC)
-- pin1(anode, pos, left): NETS(VBUCK)
+- pin1(anode, pos, left): NETS(V3V3)
 - pin2(cathode, neg, right): NETS(SW)
 
 C3 (10uF cap0805_nonpolarized)
-- pin1(anode, pos, left): NETS(VBUCK)
+- pin1(anode, pos, left): NETS(V3V3)
 - pin2(cathode, neg, right): NETS(GND)
 
-R1 (12kΩ res0402)
-- pin1(anode, pos, left): NETS(VBUCK)
+R1 (33kΩ res0402)
+- pin1(anode, pos, left): NETS(V3V3)
 - pin2(cathode, neg, right): NETS(FB)
 
-R2 (3.3kΩ res0402)
+R2 (10kΩ res0402)
 - pin1(anode, pos, left): NETS(FB)
 - pin2(cathode, neg, right): NETS(GND)
-
-D4 (1N5819WS)
-- pin1(cathode, neg, left): NETS(V3V3)
-- pin2(anode, pos, right): NETS(VBUCK)
 
 J2 (TYPE-C-31-M-12)
 - pin1(EH2): NETS(GND)
@@ -312,33 +289,10 @@ R4 (5.1kΩ res0402)
 - pin2(cathode, neg, right): NETS(GND)
 
 D5 (1N5819WS)
-- pin1(cathode, neg, left): NETS(VBUS_D)
+- pin1(cathode, neg, left): NETS(VIN_P)
 - pin2(anode, pos, right): NETS(VBUS)
 
-C4 (1uF cap0402_nonpolarized)
-- pin1(anode, pos, left): NETS(VBUS_D)
-- pin2(cathode, neg, right): NETS(GND)
-
-U3 (ME6211C33M5G-N)
-- pin1(VIN): NETS(VBUS_D)
-- pin2(VSS): NETS(GND)
-- pin3(CE): NETS(VBUS_D)
-- pin4(NC): NETS(U3_NC)
-- pin5(VOUT): NETS(V3V3)
-
-C5 (1uF cap0402_nonpolarized)
-- pin1(anode, pos, left): NETS(V3V3)
-- pin2(cathode, neg, right): NETS(GND)
-
 U1 (ESP32-C3-MINI-1-N4)
-- pin49_internal_1(pin49, 49): NETS(GND)
-- pin49_internal_2(pin49, 49): NETS(GND)
-- pin49_internal_3(pin49, 49): NETS(GND)
-- pin49_internal_4(pin49, 49): NETS(GND)
-- pin49_internal_5(pin49, 49): NETS(GND)
-- pin49_internal_6(pin49, 49): NETS(GND)
-- pin49_internal_7(pin49, 49): NETS(GND)
-- pin49_internal_8(pin49, 49): NETS(GND)
 - pin1(GND1): NETS(GND)
 - pin2(GND2): NETS(GND)
 - pin3(3V3): NETS(V3V3)
@@ -392,6 +346,14 @@ U1 (ESP32-C3-MINI-1-N4)
 - pin51(GND19): NETS(GND)
 - pin52(GND20): NETS(GND)
 - pin53(GND21): NETS(GND)
+- pin54(GND23): NETS(GND)
+- pin55(GND24): NETS(GND)
+- pin56(GND25): NETS(GND)
+- pin57(GND26): NETS(GND)
+- pin58(GND27): NETS(GND)
+- pin59(GND28): NETS(GND)
+- pin60(GND29): NETS(GND)
+- pin61(GND30): NETS(GND)
 
 C6 (10uF cap0603_nonpolarized)
 - pin1(anode, pos, left): NETS(V3V3)

@@ -1,12 +1,14 @@
 /**
- * KTM OBD-II BLE Odometer — 35 x 25 mm, 2-layer FR4, top-side assembly only.
+ * KTM OBD-II BLE Odometer — rev 6. 35 x 25 mm, 2-layer FR4, top-side assembly.
  * The ESP32-C3-MINI-1 PCB antenna overhangs the right board edge by 5.4 mm
  * (Espressif's preferred placement), so the assembly is ~40.4 x 25 mm.
+ * Requirements and decision log: docs/SPEC.md, docs/DECISIONS.md.
  *
- * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> SS34 reverse-polarity diode
- * -> SMBJ18CA TVS -> LV2843 (TI LV284 family, 4-40 V) buck @ ~3.55 V
- * -> 1N5819WS isolation diode -> 3V3 rail.
- * USB-C VBUS -> 1N5819WS -> ME6211 3.3 V LDO -> 3V3 rail (desk flashing).
+ * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> SMBJ18CA TVS on V12_IN
+ * -> SS34 reverse-polarity diode -> VIN_P -> LV2843 buck -> V3V3 (3.3 V).
+ * USB-C VBUS -> 1N5819WS -> VIN_P (the buck also runs from USB; UVLO 4 V).
+ * The FB divider senses V3V3 directly: Vout = VFB (0.74-0.79 V) x (1 + 33k/10k)
+ * = 3.13-3.45 V worst case with 1 % resistors (nominal 3.29 V).
  * ESP32-C3-MINI-1-N4 (native USB on GPIO18/19) + SN65HVD230 CAN transceiver.
  * NO 120R CAN termination (bike ECU + dash already terminate the bus).
  *
@@ -19,30 +21,29 @@ import { ESP32_C3_MINI_1_N4 } from "./imports/ESP32_C3_MINI_1_N4"
 import { TYPE_C_31_M_12 } from "./imports/TYPE_C_31_M_12"
 import { SN65HVD230DR } from "./imports/SN65HVD230DR"
 import { LV2843DDCR } from "./imports/LV2843DDCR"
-import { ME6211C33M5G_N } from "./imports/ME6211C33M5G_N"
 import { SMBJ18CA } from "./imports/SMBJ18CA"
 import { SS34 } from "./imports/SS34"
 import { A_1N5819WS } from "./imports/A_1N5819WS"
 import { MSS6132T_223MLC } from "./imports/MSS6132T_223MLC"
 import { PigtailPads } from "./lib/PigtailPads"
 import { BootPads } from "./lib/BootPads"
+import { marginAutorouter } from "./lib/marginAutorouter"
 
 // JLCPCB Basic parts (verified against the JLC parts DB via `tsci search`)
 const LCSC = {
   C100n_0402: "C1525", // 100nF 16V X7R 0402
   C1u_0402: "C52923", // 1uF 25V X5R 0402
+  C10u_1206_50V: "C13585", // 10uF 50V X5R 1206 (buck input, sees the 29 V TVS clamp)
   C10u_0805_25V: "C15850", // 10uF 25V X5R 0805
   C10u_0603: "C19702", // 10uF 10V X5R 0603
   R10k_0402: "C25744",
   R5k1_0402: "C25905",
-  R12k_0402: "C25752",
-  R3k3_0402: "C25890",
+  R33k_0402: "C25779",
 }
 
 // Board outline
 const BOARD_W = 35
 const BOARD_H = 25
-const EDGE_L = -BOARD_W / 2 // -17.5 mm
 const EDGE_R = BOARD_W / 2 // +17.5 mm
 const EDGE_T = BOARD_H / 2 // +12.5 mm
 
@@ -55,9 +56,118 @@ const MODULE_Y = 0
 const MODULE_HALF_H = 6.85 // module courtyard half-height (y)
 // Board corners beside the overhanging antenna: no copper/parts within 4 mm.
 const ANT_CORNER_W = 4
+// EPAD (3 x 3 grid of 1.45 mm squares, 1.975 mm pitch) centre = module origin
+const EPAD_PITCH = 1.975
 
 // Copper/part-free strips along the top and bottom edges (enclosure ribs)
 const EDGE_MARGIN = 1.2
+
+/** The buck cluster (U2, C1, C2, D3, L1, its hand routes, vias and keep-clear
+ * pours) is laid out in one frame; BUCK shifts it as a whole. */
+const BUCK = { x: 0, y: 0.10 }
+const b = (x: number, y: number) => ({ x: x + BUCK.x, y: y + BUCK.y })
+
+/** PCB placement of every part: x, y (mm, board centre origin), rotation (deg). */
+const P = {
+  J1: { x: -16.25, y: 6.2, r: 0 },
+  J2: { x: -12.106, y: -6.075, r: -90 },
+  D1: { x: -10.1, y: 9.6, r: 180 },
+  D2: { x: -9.2, y: 5.0, r: 0 },
+  D5: { x: -7.4, y: -1, r: 270 },
+  R3: { x: -8.4, y: -3.9, r: 90 },
+  R4: { x: -8.45, y: -8.3, r: 270 },
+  U2: { ...b(-4.3, -3.9), r: 90 },
+  C1: { ...b(-5.0, -8.35), r: 270 },
+  D3: { ...b(-2.95, -7.98), r: 270 },
+  C2: { ...b(-1.98, -3.9), r: 270 },
+  L1: { ...b(1.93, -6.8), r: 180 },
+  C3: { x: 7.2, y: -8.6, r: 90 },
+  R1: { x: -4.25, y: -0.25, r: 270 },
+  R2: { x: -5.55, y: -0.25, r: 90 },
+  U4: { x: 1.5, y: 2, r: 90 },
+  C9: { x: 3.8, y: 5.45, r: 0 },
+  R9: { x: -3.05, y: 0.4, r: 270 },
+  R6: { x: 2.4, y: -2.5, r: 0 },
+  R7: { x: 4.3, y: -2.7, r: 0 },
+  JP1: { x: -1.5, y: 9.3, r: 0 },
+  C6: { x: 11.9, y: 10, r: 0 },
+  C7: { x: 13, y: 7.85, r: 90 },
+  R5: { x: 10.4, y: 7.85, r: 270 },
+  C8: { x: 9.2, y: 7.85, r: 90 },
+  R8: { x: 11.7, y: 7.85, r: 270 },
+}
+/**
+ * Designator placement: offset from the part centre in BOARD axes (mm) and
+ * font size, chosen so each label sits beside its own part, clear of pads,
+ * other parts and the clamp strips. Applied through pcbSx, which works in the
+ * part's rotated frame, so the offset is rotated back here.
+ */
+const LABEL: Partial<Record<keyof typeof P, [number, number, number]>> = {
+  R5: [-0.7, 1.6, 0.8],
+  C8: [-0.9, 0, 0.8],
+  C6: [-2.1, 0.6, 0.8],
+  R1: [0, 1.6, 0.8],
+  R2: [0, 1.6, 0.8],
+  R9: [0, 1.6, 0.8],
+  D5: [-1.4, 0.8, 0.8],
+  R3: [0.9, 0, 0.8],
+  R4: [0.9, 0, 0.8],
+  C2: [0.9, 1.1, 0.8],
+  C3: [-1.4, 0, 0.8],
+  R6: [0, 0.9, 0.8],
+  R7: [0, 0.9, 0.8],
+  C9: [0, 0.9, 0.8],
+  D3: [0, -2.6, 0.8],
+  C1: [-1.6, 0, 0.8],
+  U2: [-2.2, 0, 0.8],
+  U4: [0, 0, 0.8],
+  D1: [0, -2, 0.8],
+  D2: [0, -2.5, 0.8],
+}
+/** R8 and C7 are boxed in (R8/C6/U1/antenna keepout): their vertical
+ * designators are hidden and replaced by horizontal board-level labels in
+ * the 0.9 mm gap above them. */
+const BOARD_LABELS: Array<{ text: string; x: number; y: number }> = [
+  { text: "R8", x: 11.7, y: 8.95 },
+  { text: "C7", x: 13.0, y: 8.95 },
+]
+const xy = (p: { x: number; y: number }): [number, number] => [p.x, p.y]
+const labelSx = (ref: keyof typeof P) => {
+  if (BOARD_LABELS.some((l) => l.text === ref)) return { pcbSx: { "& silkscreentext": { visibility: "hidden" as const } } }
+  const l = LABEL[ref]
+  if (!l) return {}
+  const a = (-P[ref].r * Math.PI) / 180
+  const lx = l[0] * Math.cos(a) - l[1] * Math.sin(a)
+  const ly = l[0] * Math.sin(a) + l[1] * Math.cos(a)
+  return { pcbSx: { "& silkscreentext": { pcbX: +lx.toFixed(3), pcbY: +ly.toFixed(3), fontSize: l[2] } } }
+}
+const at = (ref: keyof typeof P) => ({ pcbX: P[ref].x, pcbY: P[ref].y, pcbRotation: P[ref].r, ...labelSx(ref) })
+/** Board coordinates -> the local frame of a part (what pcbPath expects). */
+const toLocal = (ref: keyof typeof P, x: number, y: number) => {
+  const { x: cx, y: cy, r } = P[ref]
+  const a = (-r * Math.PI) / 180
+  const dx = x - cx
+  const dy = y - cy
+  return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) }
+}
+
+
+/** Tented GND stitching vias (hand placed). */
+const GND_VIAS: Array<[number, number]> = [
+  // U1 EPAD: the four gap crossings between the 3 x 3 pad grid ...
+  ...[-1, 1].flatMap((sx) => [-1, 1].map((sy) => [MODULE_X + (sx * EPAD_PITCH) / 2, MODULE_Y + (sy * EPAD_PITCH) / 2] as [number, number])),
+  // ... and the free ring between the EPAD and the module's edge pads
+  [MODULE_X - 1, MODULE_Y + 4.0],
+  [MODULE_X + 1, MODULE_Y + 4.0],
+  [MODULE_X - 1, MODULE_Y - 4.0],
+  [MODULE_X + 1, MODULE_Y - 4.0],
+  // beside U1 pins 1/2 (GND1/GND2)
+  [MODULE_X + 3.6, MODULE_Y + 4.6],
+  // buck hot-loop ground point: C1- / D3 anode
+  xy(b(-6.05, -9.8)),
+  xy(b(-3.6, -9.95)),
+  xy(b(-2.0, -9.15)),
+]
 
 export default () => (
   <board
@@ -70,23 +180,28 @@ export default () => (
     minViaHoleDiameter="0.3mm"
     minViaPadDiameter="0.6mm"
     minBoardEdgeClearance="0.3mm"
+    minTraceToPadEdgeClearance="0.15mm"
+    minViaEdgeToPadEdgeClearance="0.15mm"
+    minPadEdgeToPadEdgeClearance="0.15mm"
     defaultViaTenting="top_and_bottom_tented"
-    pcbStyle={{ viaHoleDiameter: "0.3mm", viaPadDiameter: "0.6mm" }}
+    autorouter={{ algorithmFn: marginAutorouter({ margin: 0.2, traceToPad: 0.16, viaToPad: 0.25, traceToHole: 0.25 }) }}
+    pcbStyle={{ viaHoleDiameter: "0.3mm", viaPadDiameter: "0.6mm", silkscreenFontSize: "0.8mm" }}
   >
     <schematicsheet name="main" displayName="KTM OBD BLE Odometer" sheetIndex={0} />
     <schematicsection name="input" displayName="Bike pigtail + 12V protection" />
-    <schematicsection name="buck" displayName="LV2843 buck (3.55V) + isolation diode" />
-    <schematicsection name="usb" displayName="USB-C + ME6211 3.3V LDO" />
+    <schematicsection name="buck" displayName="LV2843 buck -> 3V3" />
+    <schematicsection name="usb" displayName="USB-C (flashing) -> VIN_P" />
     <schematicsection name="mcu" displayName="ESP32-C3-MINI-1-N4" />
     <schematicsection name="can" displayName="SN65HVD230 CAN (no 120R termination)" />
     <net name="GND" isGroundNet />
-    <net name="V3V3" isPowerNet nominalTraceWidth="0.4mm" />
+    <net name="V3V3" isPowerNet nominalTraceWidth="0.3mm" />
     <net name="VIN_P" isPowerNet nominalTraceWidth="0.5mm" />
     <net name="V12_IN" isPowerNet nominalTraceWidth="0.5mm" />
-    <net name="VBUCK" isPowerNet nominalTraceWidth="0.4mm" />
     <net name="SW" nominalTraceWidth="0.4mm" />
-    <net name="VBUS" isPowerNet nominalTraceWidth="0.4mm" />
-    <net name="VBUS_D" isPowerNet nominalTraceWidth="0.4mm" />
+    <net name="VBUS" isPowerNet nominalTraceWidth="0.2mm" />
+    {/* 0.15 mm: the A/B-row bridges must pass between 0.5 mm-pitch pads */}
+    <net name="USB_DP" nominalTraceWidth="0.15mm" />
+    <net name="USB_DM" nominalTraceWidth="0.15mm" />
 
     {/* ---- RF: the antenna section overhangs the right edge (nothing under
          it). Keep the board corners beside it free of copper, traces, vias
@@ -118,9 +233,27 @@ export default () => (
       />
     ))}
 
+    {/* J2's two plastic locating-peg holes (NPTH): the router does not see
+        them, so reserve them with small keepouts. */}
+    {[-1, 1].map((side) => {
+      const h = { x: P.J2.x + 0.9056, y: P.J2.y - side * 2.8999 } // J2 rot -90
+      return (
+        <keepout
+          key={`peg${side}`}
+          shape="rect"
+          pcbX={h.x}
+          pcbY={h.y}
+          width={1.2}
+          height={1.2}
+          layers={["top", "bottom"]}
+          excludeRefs={[".J2"]}
+        />
+      )
+    })}
+
     {/* ---------------- Bike pigtail pads (left edge) ---------------------- */}
-    <PigtailPads name="J1" pcbX={-16.15} pcbY={4.8}
-      schX={-10.3}
+    <PigtailPads name="J1" {...at("J1")}
+      schX={-10.46}
       schY={6.5}
       schSectionName="input"
       schSheetName="main"
@@ -131,8 +264,20 @@ export default () => (
     <trace from="J1.CANL" to="net.CANL" />
 
     {/* ---------------- 12 V input protection ------------------------------ */}
-    <SS34 name="D1" pcbX={-10.35} pcbY={9.5} pcbRotation={180}
-      schX={-8.55}
+    {/* TVS directly on the pigtail (before the SS34) so it clamps both
+        polarities of a transient before it reaches the series diode. */}
+    <SMBJ18CA name="D2" {...at("D2")}
+      schX={-8.39}
+      schY={6.2}
+      schRotation={270}
+      schSectionName="input"
+      schSheetName="main"
+    />
+    <trace from="D2.K" to="net.V12_IN" />
+    <trace from="D2.A" to="net.GND" />
+
+    <SS34 name="D1" {...at("D1")}
+      schX={-7.2}
       schY={7.6}
       schSectionName="input"
       schSheetName="main"
@@ -140,26 +285,15 @@ export default () => (
     <trace from="D1.anode" to="net.V12_IN" />
     <trace from="D1.cathode" to="net.VIN_P" />
 
-    <SMBJ18CA name="D2" pcbX={-1.735} pcbY={9.1} pcbRotation={0.0}
-      schX={-7.2}
-      schY={6.2}
-      schRotation={270}
-      schSectionName="input"
-      schSheetName="main"
-    />
-    <trace from="D2.K" to="net.VIN_P" />
-    <trace from="D2.A" to="net.GND" />
-
-    {/* ---------------- LV2843 buck, VOUT = 0.765*(1+12k/3.3k) = 3.55 V ---- */}
+    {/* ---------------- LV2843 buck, VOUT = 0.765*(1+33k/10k) = 3.29 V ----- */}
     <capacitor
       name="C1"
       capacitance="10uF"
-      maxVoltageRating="25V"
-      footprint="0805"
-      pcbX={1.995}
-      pcbY={-5.2}
-      pcbRotation={270}
-      supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0805_25V] }}
+      maxVoltageRating="50V"
+      footprint="1206"
+      {...at("C1")}
+      maxDecouplingTraceLength={8}
+      supplierPartNumbers={{ jlcpcb: [LCSC.C10u_1206_50V] }}
       schX={-6.12}
       schY={6.2}
       schRotation={270}
@@ -168,16 +302,28 @@ export default () => (
     />
     <trace from="C1.pin1" to="net.VIN_P" />
     <trace from="C1.pin2" to="net.GND" />
+    {/* Hot loop (C1 -> U2 VIN -> SW -> D3 -> C1) hand routed on top: C1+ is
+        1.2 mm below VIN, and D3's anode returns straight to C1- where
+        three GND vias tie the loop to the bottom plane at one point. */}
+    <trace from="C1.pin1" to="U2.VIN" thickness="0.5mm" pcbPath={[toLocal("C1", ...xy(b(-4.3, -6.19)))]} />
+    <trace from="D3.anode" to="C1.pin2" thickness="0.6mm" pcbPath={[toLocal("D3", ...xy(b(-3.6, -9.8)))]} />
 
-    <LV2843DDCR name="U2" pcbX={1.995} pcbY={-9.1} pcbRotation={-90}
+    <LV2843DDCR name="U2" {...at("U2")}
       schX={-3.15}
       schY={6.6}
       schSectionName="buck"
       schSheetName="main"
     />
+    <trace from="U2.VIN" to="U2.N_SHDN" thickness="0.5mm" pcbPath={[]} />
+    <trace from="U2.CB" to="C2.pin1" thickness="0.3mm" pcbPath={[toLocal("U2", ...xy(b(-2.55, -2.55))), toLocal("U2", ...xy(b(-1.98, -3.12)))]} />
     <trace from="U2.VIN" to="net.VIN_P" />
     <trace from="U2.N_SHDN" to="net.VIN_P" />
     <trace from="U2.GND" to="net.GND" />
+    {/* SW node hand routed: shortest possible copper, no vias. U2.SW drops
+        straight to D3's cathode, which faces L1.pin2 across a 2 mm gap. */}
+    <trace from="U2.SW" to="D3.cathode" thickness="0.5mm" pcbPath={[toLocal("U2", ...xy(b(-3.35, -6.41)))]} />
+    <trace from="D3.cathode" to="L1.pin2" thickness="0.6mm" pcbPath={[]} />
+    <trace from="U2.SW" to="C2.pin2" thickness="0.4mm" pcbPath={[toLocal("U2", ...xy(b(-2.8, -5.25)))]} />
     <trace from="U2.SW" to="net.SW" />
     <trace from="U2.CB" to="net.CB" />
     <trace from="U2.FB" to="net.FB" />
@@ -186,9 +332,7 @@ export default () => (
       name="C2"
       capacitance="100nF"
       footprint="0402"
-      pcbX={-0.302}
-      pcbY={-9.1}
-      pcbRotation={90}
+      {...at("C2")}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
       schX={-1.08}
       schY={7.8}
@@ -198,7 +342,7 @@ export default () => (
     <trace from="C2.pin1" to="net.CB" />
     <trace from="C2.pin2" to="net.SW" />
 
-    <A_1N5819WS name="D3" pcbX={-2.202} pcbY={-3.7} pcbRotation={180}
+    <A_1N5819WS name="D3" {...at("D3")}
       schX={-0.9}
       schY={5.4}
       schRotation={90}
@@ -208,58 +352,52 @@ export default () => (
     <trace from="D3.cathode" to="net.SW" />
     <trace from="D3.anode" to="net.GND" />
 
-    <MSS6132T_223MLC name="L1" pcbX={-4.232} pcbY={-7.95}
+    <MSS6132T_223MLC name="L1" {...at("L1")}
       schX={0.54}
       schY={6.8}
       schSectionName="buck"
       schSheetName="main"
-      pcbRotation={0}
     />
     <trace from="L1.pin2" to="net.SW" />
-    <trace from="L1.pin1" to="net.VBUCK" />
+    <trace from="L1.pin1" to="net.V3V3" />
 
     <capacitor
       name="C3"
       capacitance="10uF"
       maxVoltageRating="25V"
       footprint="0805"
-      pcbX={-6.102}
-      pcbY={-3.65}
-      pcbRotation={0}
+      {...at("C3")}
       supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0805_25V] }}
-      schX={1.98}
-      schY={5.8}
+      schX={5.2}
+      schY={3.6}
       schRotation={270}
       schSectionName="buck"
       schSheetName="main"
     />
-    <trace from="C3.pin1" to="net.VBUCK" />
+    <trace from="C3.pin1" to="net.V3V3" />
     <trace from="C3.pin2" to="net.GND" />
 
+    {/* FB divider senses the 3V3 rail itself (no diode inside the loop) */}
     <resistor
       name="R1"
-      resistance="12k"
+      resistance="33k"
       footprint="0402"
-      pcbX={4.333}
-      pcbY={-8.3}
-      pcbRotation={270}
-      supplierPartNumbers={{ jlcpcb: [LCSC.R12k_0402] }}
+      {...at("R1")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.R33k_0402] }}
       schX={-5.4}
       schY={4.6}
       schRotation={270}
       schSectionName="buck"
       schSheetName="main"
     />
-    <trace from="R1.pin1" to="net.VBUCK" />
+    <trace from="R1.pin1" to="net.V3V3" />
     <trace from="R1.pin2" to="net.FB" />
     <resistor
       name="R2"
-      resistance="3.3k"
+      resistance="10k"
       footprint="0402"
-      pcbX={4.333}
-      pcbY={-10.2}
-      pcbRotation={90}
-      supplierPartNumbers={{ jlcpcb: [LCSC.R3k3_0402] }}
+      {...at("R2")}
+      supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={-5.4}
       schY={3.2}
       schRotation={270}
@@ -269,23 +407,12 @@ export default () => (
     <trace from="R2.pin1" to="net.FB" />
     <trace from="R2.pin2" to="net.GND" />
 
-    {/* buck -> 3V3 isolation diode */}
-    <A_1N5819WS name="D4" pcbX={-5.802} pcbY={-1.75} pcbRotation={180}
-      schX={3.24}
-      schY={6.8}
-      schSectionName="buck"
-      schSheetName="main"
-    />
-    <trace from="D4.anode" to="net.VBUCK" />
-    <trace from="D4.cathode" to="net.V3V3" />
-
     {/* ---------------- USB-C (power + native USB) ------------------------- */}
-    <TYPE_C_31_M_12 name="J2" pcbX={-12.106} pcbY={-6.075}
+    <TYPE_C_31_M_12 name="J2" {...at("J2")}
       schX={-9.4}
       schY={-3}
       schSectionName="usb"
       schSheetName="main"
-      pcbRotation={-90}
       allowOffBoard
     />
     <trace from="J2.VBUS1" to="net.VBUS" />
@@ -296,6 +423,10 @@ export default () => (
     <trace from="J2.EH2" to="net.GND" />
     <trace from="J2.EH3" to="net.GND" />
     <trace from="J2.EH4" to="net.GND" />
+    {/* USB-C A/B rows both carry D+/D- (cable can be flipped). A
+        <differentialpair> can't be used: it needs exactly one 2-pad trace per
+        side, and the A/B bridge makes each net 3 pads. Equal nominal widths
+        and placement keep the pair short and together instead. */}
     <trace from="J2.DP1" to="net.USB_DP" />
     <trace from="J2.DP2" to="net.USB_DP" />
     <trace from="J2.DN1" to="net.USB_DM" />
@@ -307,9 +438,7 @@ export default () => (
       name="R3"
       resistance="5.1k"
       footprint="0402"
-      pcbX={-8.282}
-      pcbY={-5.6}
-      pcbRotation={270}
+      {...at("R3")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R5k1_0402] }}
       schX={-7.6}
       schY={-5.2}
@@ -323,9 +452,7 @@ export default () => (
       name="R4"
       resistance="5.1k"
       footprint="0402"
-      pcbX={-8.282}
-      pcbY={-7.9}
-      pcbRotation={90}
+      {...at("R4")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R5k1_0402] }}
       schX={-6.4}
       schY={-5.2}
@@ -336,60 +463,15 @@ export default () => (
     <trace from="R4.pin1" to="net.CC2" />
     <trace from="R4.pin2" to="net.GND" />
 
-    <A_1N5819WS name="D5" pcbX={11.4} pcbY={-9.35}
-      pcbRotation={90}
+    {/* USB VBUS feeds the buck input (OR-ed with the bike supply via D1) */}
+    <A_1N5819WS name="D5" {...at("D5")}
       schX={-5.85}
       schY={-1.2}
       schSectionName="usb"
       schSheetName="main"
     />
     <trace from="D5.anode" to="net.VBUS" />
-    <trace from="D5.cathode" to="net.VBUS_D" />
-
-    <capacitor
-      name="C4"
-      capacitance="1uF"
-      footprint="0402"
-      pcbX={13.0}
-      pcbY={-9.5}
-      pcbRotation={90}
-      supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
-      schX={-4.32}
-      schY={-2.4}
-      schRotation={270}
-      schSectionName="usb"
-      schSheetName="main"
-    />
-    <trace from="C4.pin1" to="net.VBUS_D" />
-    <trace from="C4.pin2" to="net.GND" />
-
-    <ME6211C33M5G_N name="U3" pcbX={8.3} pcbY={-9.5} pcbRotation={90}
-      schX={-2.34}
-      schY={-1.6}
-      schSectionName="usb"
-      schSheetName="main"
-    />
-    <trace from="U3.VIN" to="net.VBUS_D" />
-    <trace from="U3.CE" to="net.VBUS_D" />
-    <trace from="U3.VSS" to="net.GND" />
-    <trace from="U3.VOUT" to="net.V3V3" />
-
-    <capacitor
-      name="C5"
-      capacitance="1uF"
-      footprint="0402"
-      pcbX={8.3}
-      pcbY={-7.33}
-      pcbRotation={0}
-      supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
-      schX={5.2}
-      schY={3.6}
-      schRotation={270}
-      schSectionName="mcu"
-      schSheetName="main"
-    />
-    <trace from="C5.pin1" to="net.V3V3" />
-    <trace from="C5.pin2" to="net.GND" />
+    <trace from="D5.cathode" to="net.VIN_P" />
 
     {/* ---------------- ESP32-C3-MINI-1-N4 --------------------------------- */}
     <ESP32_C3_MINI_1_N4
@@ -408,6 +490,8 @@ export default () => (
       "GND1", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "GND8", "GND9",
       "GND10", "GND11", "GND12", "GND13", "GND14", "GND15", "GND16", "GND17",
       "GND18", "GND19", "GND20", "GND21", "GND22",
+      // EPAD segments (see imports/ESP32_C3_MINI_1_N4.tsx)
+      "GND23", "GND24", "GND25", "GND26", "GND27", "GND28", "GND29", "GND30",
     ].map((g) => (
       <trace key={g} from={`U1.${g}`} to="net.GND" />
     ))}
@@ -426,9 +510,7 @@ export default () => (
       name="C6"
       capacitance="10uF"
       footprint="0603"
-      pcbX={10.9}
-      pcbY={7.6}
-      pcbRotation={180}
+      {...at("C6")}
       supplierPartNumbers={{ jlcpcb: [LCSC.C10u_0603] }}
       schX={3.2}
       schY={3.6}
@@ -442,9 +524,8 @@ export default () => (
       name="C7"
       capacitance="100nF"
       footprint="0402"
-      pcbX={13.0}
-      pcbY={7.85}
-      pcbRotation={90}
+      {...at("C7")}
+      maxDecouplingTraceLength={3}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
       schX={4.2}
       schY={3.6}
@@ -453,6 +534,9 @@ export default () => (
       schSheetName="main"
     />
     <trace from="C7.pin1" to="net.V3V3" />
+    {/* 100 nF straight to the 3V3 pin: up out of the pad, along y 6.6 (clear
+        of the NC1/IO2 pads below and the antenna-corner keepout above) */}
+    <trace from="C7.pin1" to="U1.3V3" thickness="0.25mm" pcbPath={[toLocal("C7", 13.0, 6.6), toLocal("C7", 14.3, 6.6)]} />
     <trace from="C7.pin2" to="net.GND" />
 
     {/* EN: 10k pull-up + 1uF to GND */}
@@ -460,9 +544,7 @@ export default () => (
       name="R5"
       resistance="10k"
       footprint="0402"
-      pcbX={8.7}
-      pcbY={7.85}
-      pcbRotation={90}
+      {...at("R5")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={2.88}
       schY={-1.0}
@@ -476,9 +558,7 @@ export default () => (
       name="C8"
       capacitance="1uF"
       footprint="0402"
-      pcbX={7.4}
-      pcbY={7.85}
-      pcbRotation={270}
+      {...at("C8")}
       supplierPartNumbers={{ jlcpcb: [LCSC.C1u_0402] }}
       schX={2.88}
       schY={-3.0}
@@ -494,9 +574,7 @@ export default () => (
       name="R6"
       resistance="10k"
       footprint="0402"
-      pcbX={5.315}
-      pcbY={-2.4}
-      pcbRotation={90}
+      {...at("R6")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={11.34}
       schY={2.8}
@@ -510,9 +588,7 @@ export default () => (
       name="R7"
       resistance="10k"
       footprint="0402"
-      pcbX={4.215}
-      pcbY={-2.4}
-      pcbRotation={90}
+      {...at("R7")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={12.24}
       schY={2.8}
@@ -526,9 +602,7 @@ export default () => (
       name="R8"
       resistance="10k"
       footprint="0402"
-      pcbX={6.1}
-      pcbY={7.85}
-      pcbRotation={90}
+      {...at("R8")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={13.14}
       schY={2.8}
@@ -540,8 +614,7 @@ export default () => (
     <trace from="R8.pin2" to="net.IO2" />
 
     {/* Manual bootloader entry: short BOOT pads (GPIO9 -> GND) at power-up */}
-    <BootPads name="JP1" pcbX={1.165} pcbY={1.0}
-      pcbRotation={0}
+    <BootPads name="JP1" {...at("JP1")}
       schX={11.52}
       schY={-3.4}
       schSectionName="mcu"
@@ -551,7 +624,7 @@ export default () => (
     <trace from="JP1.GND" to="net.GND" />
 
     {/* ---------------- CAN transceiver ------------------------------------ */}
-    <SN65HVD230DR name="U4" pcbX={-7.4} pcbY={3.1} pcbRotation={90}
+    <SN65HVD230DR name="U4" {...at("U4")}
       schX={16.0}
       schY={0}
       schSectionName="can"
@@ -569,9 +642,7 @@ export default () => (
       name="C9"
       capacitance="100nF"
       footprint="0402"
-      pcbX={-2.8}
-      pcbY={3.9}
-      pcbRotation={270}
+      {...at("C9")}
       supplierPartNumbers={{ jlcpcb: [LCSC.C100n_0402] }}
       schX={6.2}
       schY={3.6}
@@ -585,9 +656,7 @@ export default () => (
       name="R9"
       resistance="10k"
       footprint="0402"
-      pcbX={-1.5}
-      pcbY={3.9}
-      pcbRotation={270}
+      {...at("R9")}
       supplierPartNumbers={{ jlcpcb: [LCSC.R10k_0402] }}
       schX={17.9}
       schY={2.8}
@@ -598,7 +667,54 @@ export default () => (
     <trace from="R9.pin1" to="net.V3V3" />
     <trace from="R9.pin2" to="net.CAN_RS" />
 
-    {/* GND pour on bottom only (keepout region is excluded automatically) */}
+    {/* ---------------- GND copper -------------------------------------------
+        Full GND pours on both layers (keepouts are excluded automatically),
+        plus "unbroken" pours (router obstacles for every other net) under the
+        buck on both layers, so nothing else is routed through or under the
+        hot loop, and under the module EPAD (top). */}
+    <copperpour connectsTo="net.GND" layer="top" clearance="0.25mm" boardEdgeMargin="0.4mm" />
     <copperpour connectsTo="net.GND" layer="bottom" clearance="0.25mm" boardEdgeMargin="0.4mm" />
+    <copperpour
+      connectsTo="net.GND"
+      layer="bottom"
+      unbroken
+      clearance="0.25mm"
+      outline={[b(-6.2, -10.3), b(13.2, -10.3), b(13.2, -2.0), b(-6.2, -2.0)]}
+    />
+    <copperpour
+      connectsTo="net.GND"
+      layer="top"
+      unbroken
+      clearance="0.25mm"
+      outline={[b(-4.9, -10.45), b(2.8, -10.45), b(2.8, -3.9), b(-1.4, -3.9), b(-1.4, -1.25), b(-4.9, -1.25)]}
+    />
+    <copperpour
+      connectsTo="net.GND"
+      layer="top"
+      unbroken
+      clearance="0.25mm"
+      outline={[
+        { x: MODULE_X - 4.0, y: MODULE_Y - 4.9 },
+        { x: MODULE_X + 5.0, y: MODULE_Y - 4.9 },
+        { x: MODULE_X + 5.0, y: MODULE_Y + 4.9 },
+        { x: MODULE_X - 4.0, y: MODULE_Y + 4.9 },
+      ]}
+    />
+    {BOARD_LABELS.map((l) => (
+      <silkscreentext key={`lbl${l.text}`} text={l.text} pcbX={l.x} pcbY={l.y} fontSize="0.5mm" anchorAlignment="center" />
+    ))}
+    {GND_VIAS.map(([x, y]) => (
+      <via
+        key={`gv${x.toFixed(2)}_${y.toFixed(2)}`}
+        pcbX={x}
+        pcbY={y}
+        fromLayer="top"
+        toLayer="bottom"
+        holeDiameter="0.3mm"
+        outerDiameter="0.6mm"
+        connectsTo="net.GND"
+        tented
+      />
+    ))}
   </board>
 )

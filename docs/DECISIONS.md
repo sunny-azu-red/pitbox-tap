@@ -1,0 +1,128 @@
+# Decision log
+
+Non-obvious choices for the KTM BLE odometer board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
+
+## Rev 6 (2026-11-29): fixes from an independent review
+
+### Single power path: USB feeds the buck, no LDO
+- **Decision:** Delete the ME6211 LDO (U3), C4, C5 and the buck isolation diode D4. USB VBUS reaches VIN_P through D5, and the FB divider senses V3V3 directly.
+- **Why:**
+  - In rev 5, R1 sensed the buck output before D4. D4's load-dependent 0.1 to 0.5 V drop then let the rail wander between about 2.9 and 3.6 V.
+  - The LV284 datasheet (SNVSA23B, section 6.5) gives D_MAX 96 %, R_DSon 0.5 ohm and UVLO 4.0 V rising / 3.0 V falling. So from about 4.3 V of USB the buck can still make about 3.8 V, and it stays in regulation down to about 3.9 V input (see SPEC.md).
+  - Removing the LDO also removes one Extended part and four placements.
+- **Don't:** add a second 3V3 source without isolating it from the FB sense point.
+
+### Divider 33k / 10k
+- **Decision:** R1 = 33k (C25779), R2 = 10k (C25744).
+- **Why:**
+  - Worst case 3.13 to 3.45 V, nominal 3.29 V. Both are Basic, and 10k is already in the BOM.
+  - The 22k / 6.8k pair suggested in the review was rejected because 6.8k (C25917) is not a Basic part.
+
+### C1: 10 uF 50 V X5R 1206 (C13585, Basic)
+- **Why:** The SMBJ18CA clamps at about 29.2 V, and the old 25 V 0805 part was under-rated. 10 uF was chosen over the 4.7 uF X7R (C29823) because it keeps more capacitance under DC bias.
+- **Note:** No Basic 50 V 0805 exists at JLC. A 0805 would shrink the hot loop by about 1.5 mm², but only as an Extended part.
+
+### TVS moved to V12_IN
+- **Decision:** D2.K connects to the pigtail side of the SS34 D1.
+- **Why:** So that negative transients don't stress D1 on its own.
+
+### L1 stays MSS6132T-223MLC (known 1.22 A saturation)
+- **Why:** On 2026-11-29 no JLC-stocked shielded 22 uH part of 6.3 mm or less was rated 1.5 A or more. Searched:
+
+  | Part | LCSC | Size | Saturation | Notes |
+  |---|---|---|---|---|
+  | CLF6045NIT-220M-D | C138611 | 6.3 mm | 1.4 A | AEC-Q200 |
+  | CMLW5040S220MST | C431346 | 5 x 5 mm | 1.4 A | |
+  | CKCS6020 | C5291863 | | 1.05 A | |
+  | SDR0805-220ML | C139488 | 7.8 mm | | unshielded |
+
+- **Note:** L1 stock at JLC is low (about 134). If it runs out, CLF6045NIT-220M-D is the closest drop-in, but it needs a new footprint import (`npx tsci import C138611`).
+
+### Layout approach for the buck
+- **Decision:** The hot loop is hand-routed on top with no vias: C1+ to U2.VIN, U2.SW to D3.K, D3.K to L1.pin2, D3.A to C1-. Also hand-routed: VIN to N_SHDN, CB to C2, SW to C2, and the 2.7 mm C7 to U1.3V3 decoupling link. Three GND vias at the C1-/D3 anode point. The measured loop area is 7.7 mm², against 21.7 mm² in rev 5.
+- **Limit on the loop area:** below this needs an 0805 50 V input cap (Extended only at JLC) or overlapping courtyards. The floor is set by the courtyards of the 1206 C1, the SOD-323 D3 and the SOT-23-6 U2.
+- **Why:**
+  - The autorouter repeatedly sent other nets (USB D+, V3V3) through the 2 mm gap between D3 and L1, which forced SW into 3-via detours.
+  - "Unbroken" GND pours (`<copperpour unbroken outline>`) on both layers are router obstacles for every other net, which keeps the area over and under the buck clear.
+- **Don't:**
+  - Hand-route long traces. The capacity autorouter in tscircuit 0.0.3301 does not reliably treat hand-routed (`pcbPath`) traces as obstacles; it put GND vias and traces across a hand-routed USB pair.
+  - Hand-route traces that change layer. The GND pour filled straight over those vias, which is a short.
+  - Short hand routes in places nothing else needs, like the buck internals, have been reliable.
+
+### USB D+/D- routing
+- **Decision:** The pair is autorouted. The unbroken buck pours steer it into the lane along the bottom edge, below the buck. Result: 2 vias each, both 0.15 mm wide, lengths D+ 35.8 mm and D- 30.5 mm.
+- **Why:**
+  - A `<differentialpair>` can't be used: it needs exactly one 2-pad trace per side, and the USB-C A/B-row bridge makes each net three pads.
+  - The 0.15 mm width is needed for the A/B bridges between 0.5 mm-pitch pads.
+  - The 5 mm length difference is about 30 ps. That is irrelevant at USB full speed (12 Mbit/s, 83 ns per bit).
+- **Don't:** hand-route the pair. See the hand-routing notes under "Layout approach for the buck".
+
+### ESP32 EPAD as nine GND pins
+- **Decision:** In `imports/ESP32_C3_MINI_1_N4.tsx`, the eight square EPAD segments are pins 54 to 61 (GND23 to GND30).
+- **Why:** As duplicate "pin49" pads, tscircuit made them internal ports with no net, so the pour and DRC treated them as foreign copper. They are now real GND pads, bonded by the top pour and stitched with tented vias.
+
+### Clearance 0.15 mm, and the margin router
+- **Decision:** The board sets `minTraceToPadEdgeClearance`, `minViaEdgeToPadEdgeClearance` and `minPadEdgeToPadEdgeClearance` to 0.15 mm. These are also the DRC limits.
+- **Router wrapper:** `lib/marginAutorouter.ts` runs the same default solver core uses (capacity-autorouter 0.0.1165, AutoroutingPipelineSolver9_PreloadedTraceGraph) with:
+
+  | Router-only setting | Value |
+  |---|---|
+  | `defaultObstacleMargin` | 0.2 mm |
+  | trace-to-pad target | 0.16 mm |
+  | via-to-pad target | 0.25 mm |
+  | trace-to-hole target | 0.25 mm |
+
+- **Why:**
+  - Several router stages fall back to a 0.1 mm trace/via clearance and ignore the board setting, so dense spots finished at 0.09 to 0.12 mm. That is below JLC's 0.1 mm process minimum in places.
+  - Board props set both the router targets and the DRC limits, so they can't be raised without also raising DRC.
+  - A higher `<autoroutingphase>` target made the router run out of iterations. `autorouterEffortLevel` had no effect.
+  - At a 0.15 mm margin the wrapper reproduces the stock routing exactly.
+- **Extra check:** `verify-design.mjs` measures true copper geometry (round-capped traces, pads, vias). The built-in DRC and `tsci check shorts` missed a 17 µm GND-via-on-VIN_P overlap in one build. Rev 6 minimum: 0.159 mm.
+- **Placement:** this placement came from a parallel nudge search over the small parts. The router is deterministic but chaotic: moving C6 by 0.3 mm re-routed the board into two clearance violations. After any placement change, rerun every gate.
+- **Known deviation:** VIN_P is 0.5 mm from D1 to D5. Between D5 and U2.N_SHDN it narrows to 0.38 to 0.44 mm for about 1.5 mm, plus a 0.06 mm-long neck at the SHDN pad entry. That is fine for under 0.5 A.
+
+### Silkscreen
+- **Designators:** placed through `pcbSx` offsets (the `LABEL` table in `index.circuit.tsx`), 0.8 mm tall, each beside its own part.
+- **R8 and C7:** boxed in by R8/C6/U1 and the antenna keepout. Their own vertical designators are hidden, and horizontal 0.5 mm board-level labels sit in the 0.9 mm gap above them.
+- **Note:** `pcbStyle.silkscreenTextPosition` exists in the props but core ignores it.
+
+### JLC rotation acknowledgements
+- **Decision:** `scripts/jlc-rotation-ack.txt` lists the parts tscircuit can't verify: U1, U4, L1. `export-fab.sh` and `verify-design.mjs` fail on any other unverified part.
+- **Why:**
+  - U4's pads are a standard SOIC (pin 1 bottom-left, counter-clockwise); only the footprint's pin-1 label disagrees with JLC's.
+  - U1 has no pin-1 metadata.
+  - L1 is non-polar.
+- **CPL position:** CPL "Mid X/Y" is the EasyEDA footprint origin, not tscircuit's pad bounding-box centre. They differ only for J2, by 0.425 mm.
+
+### Repo housekeeping
+- `.agents/` (a duplicate of `.claude/skills/tscircuit`) was deleted.
+- `dist/` and `checks/` are build outputs, so they are gitignored and untracked. The release keeps `fabrication/ktm-ble-odo.circuit.json`.
+
+## Rev 3 to rev 5 (2026-11-29): size and enclosure
+
+- **Board size:**
+  - Rev 3: 35 x 25 mm with the antenna overhang and M3 holes.
+  - Rev 4: 33 x 25 mm, with no holes (the enclosure clamps the edges). 32 mm does not fit.
+  - Rev 5 and later: back to 35 x 25 mm for breathing room.
+- **Antenna:** The module's antenna overhangs the right edge (Espressif's preferred placement), with 4 mm corner keepouts.
+- **Clamp strips:** 1.2 mm copper- and part-free strips along the top and bottom edges, for the enclosure rails.
+- **USB-C:** used only to flash on the bench before the board goes in. The enclosure has no USB opening.
+- **Vias:** tented (`defaultViaTenting`), so silkscreen can print over them.
+
+## Rev 2 (2026-11-28): part choices
+
+- **TVS:** SMBJ18CA (C83327) instead of SMBJ24CA, so that the clamp (about 29 V) stays below the buck's absolute maximum.
+- **Buck:** TI LV2843DDCR (C575580, 4 to 40 V, non-synchronous, so it needs catch diode D3). It replaced the TPS54302, which JLC doesn't stock.
+- **BOOT entry:** exposed pads (JP1), not a tactile switch.
+- **No 120 ohm CAN termination:** the ECU and dash already terminate the bus.
+- **Wrong spec codes:** several LCSC codes in the original spec were wrong:
+
+  | Code | Actually is |
+  |---|---|
+  | C17414 | 10k 0805 resistor |
+  | C15849 | 1 uF capacitor |
+  | C111033 | op-amp |
+  | C9865 | TPS54331 |
+
+  Always verify a code with `npx tsci search --jlcpcb`.
+- **L1 footprint:** the curved Coilcraft pads got extra rectangular "router anchor" pads inside them.

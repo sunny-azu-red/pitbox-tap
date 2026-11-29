@@ -9,7 +9,8 @@ const pinAttributes = {
 
 /**
  * Four large through-hole solder pads for the bike harness pigtail.
- * 2.0 mm copper, 1.0 mm drill, 2.3 mm pitch, labelled on top silkscreen.
+ * 1.8 mm copper, 1.0 mm drill, 2.54 mm pitch (0.74 mm copper gap, so hand
+ * soldering doesn't bridge), labelled on top silkscreen.
  * Pin order top -> bottom: 12V, GND, CANL, CANH. Hand-soldered wires, so
  * the "part" is excluded from BOM / pick-and-place.
  */
@@ -20,7 +21,8 @@ const pinLabels = {
   pin4: "CANH",
 } as const
 
-const PITCH = 2.3
+const PITCH = 2.54
+const PAD_D = 1.8
 const LABELS = ["12V", "GND", "CANL", "CANH"]
 
 export const PigtailPads = (props: ChipProps<typeof pinLabels>) => (
@@ -31,7 +33,7 @@ export const PigtailPads = (props: ChipProps<typeof pinLabels>) => (
     doNotPlace
     footprint={
       <footprint insertionDirection="from_above">
-        <courtyardrect pcbX={0} pcbY={0} width="2.1mm" height="9.0mm" />
+        <courtyardrect pcbX={0} pcbY={0} width={`${PAD_D + 0.1}mm`} height={`${3 * PITCH + PAD_D + 0.1}mm`} />
         {LABELS.map((label, i) => {
           const y = (1.5 - i) * PITCH
           return (
@@ -42,13 +44,13 @@ export const PigtailPads = (props: ChipProps<typeof pinLabels>) => (
                 pcbX={0}
                 pcbY={y}
                 shape="circle"
-                outerDiameter="2mm"
+                outerDiameter={`${PAD_D}mm`}
                 holeDiameter="1mm"
               />
               <silkscreentext
                 key={`t${i}`}
                 text={label}
-                pcbX={1.25}
+                pcbX={PAD_D / 2 + 0.25}
                 pcbY={y}
                 anchorAlignment="center_left"
                 fontSize="0.7mm"

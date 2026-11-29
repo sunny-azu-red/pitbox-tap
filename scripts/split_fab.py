@@ -8,15 +8,28 @@ Output: <out>/<name>-gerbers.zip      Gerber + Excellon drill files only
         <out>/<name>-cpl-jlcpcb.csv   CPL: Designator,Mid X,Mid Y,Layer,Rotation
 The CPL rotations are the JLC-corrected rotations computed by tscircuit's
 exporter; positions are in mm, board origin at the board centre.
+
+If the circuit JSON is given as a 4th argument, CPL "Mid X/Y" is the part's
+footprint origin (the EasyEDA origin JLC's own library uses) instead of
+tscircuit's pad bounding-box centre. They differ only for asymmetric
+footprints (the USB-C J2: 0.425 mm); each correction is printed.
 """
 import csv
 import io
+import json
 import re
 import sys
 import zipfile
 from collections import OrderedDict
 
 src, out_dir, name = sys.argv[1], sys.argv[2], sys.argv[3]
+origins = {}
+if len(sys.argv) > 4:
+    cj = json.load(open(sys.argv[4]))
+    names = {e["source_component_id"]: e["name"] for e in cj if e["type"] == "source_component"}
+    for e in cj:
+        if e["type"] == "pcb_component" and e.get("footprint_origin") and e["source_component_id"] in names:
+            origins[names[e["source_component_id"]]] = e["footprint_origin"]
 zin = zipfile.ZipFile(src)
 
 # Footprint names for the JLC BOM "Footprint" column (informational only;
@@ -28,7 +41,6 @@ FOOTPRINTS = {
     "C191023": "SOD-323",
     "C7276166": "SMD 6.1x6.1mm (MSS6132)",
     "C165948": "USB-C SMD 16P",
-    "C82942": "SOT-23-5",
     "C2838502": "ESP32-C3-MINI-1 module",
     "C12084": "SOIC-8",
 }
@@ -76,10 +88,15 @@ with open(f"{out_dir}/{name}-cpl-jlcpcb.csv", "w", newline="", encoding="utf-8")
     w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
     for r in sorted(pnp, key=lambda r: natural_key(r["Designator"])):
         layer = "Top" if r["Layer"].lower().startswith("t") else "Bottom"
+        x, y = float(r["Mid X"]), float(r["Mid Y"])
+        o = origins.get(r["Designator"])
+        if o and abs(o["x"] - x) + abs(o["y"] - y) > 0.01:
+            print(f'CPL {r["Designator"]}: Mid ({x:.3f}, {y:.3f}) -> footprint origin ({o["x"]:.3f}, {o["y"]:.3f})')
+            x, y = o["x"], o["y"]
         w.writerow([
             r["Designator"],
-            f'{float(r["Mid X"]):.3f}mm',
-            f'{float(r["Mid Y"]):.3f}mm',
+            f'{x:.3f}mm',
+            f'{y:.3f}mm',
             layer,
             str(int(float(r["Rotation"])) % 360),
         ])
