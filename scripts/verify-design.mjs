@@ -6,13 +6,13 @@
  *     board edge (no board under it); the module is centred vertically and the
  *     board corners beside the antenna are empty (no copper, traces, vias,
  *     parts) on both layers.
- *  2. M3 (DIN 7380-2) mounting holes: exactly two Ø3.2 mm NPTH holes on the
- *     left end, each with a Ø7.5 mm flange zone that holds no copper, pour,
- *     trace, via, part courtyard or silkscreen on either layer.
- *  3. Zip-tie strain-relief slots: outside both flange zones and >= 1.0 mm of
- *     FR4 from the board edge.
+ *  2. Enclosure clamping ribs: 1.2 mm strips along the top and bottom edges
+ *     hold no copper, pour, trace, via or part courtyard on either layer, and
+ *     both-layer keepouts cover them.
+ *  3. Left (service) edge: J1 pigtail pads within 0.3-0.6 mm of the edge, and
+ *     the internal USB-C (J2) facing -X with its shell lip flush on the edge.
  *  4. >= 0.8 mm between the full body outlines of the major parts.
- *  5. USB-C shell front lip flush with the bottom edge.
+ *  5. No mounting holes or slots (the enclosure clamps the board edges).
  *  6. Netlist sanity: CAN, USB, CC and strapping-pin wiring, and no part
  *     (e.g. a 120R terminator) bridging CANH and CANL.
  *
@@ -65,8 +65,11 @@ const padBox = (p) => {
   return bb
 }
 const holeBox = (h) => {
-  const w = h.outer_width ?? h.outer_diameter ?? h.hole_width ?? h.hole_diameter
-  const hh = h.outer_height ?? h.outer_diameter ?? h.hole_height ?? h.hole_diameter
+  const [w, hh] = rotWH(
+    h.outer_width ?? h.outer_diameter ?? h.hole_width ?? h.hole_diameter,
+    h.outer_height ?? h.outer_diameter ?? h.hole_height ?? h.hole_diameter,
+    h.ccw_rotation,
+  )
   return { minX: h.x - w / 2, maxX: h.x + w / 2, minY: h.y - hh / 2, maxY: h.y + hh / 2 }
 }
 const courtyardBoxes = (id) => {
@@ -253,41 +256,40 @@ const ANT_HALF_W = 6.6
   )
 }
 
-// ------------------------------------------------- 2. M3 mounting holes ---
-const M3_HOLE = 3.2
-const FLANGE_ZONE_R = 7.5 / 2
-const holes = byType("pcb_hole")
-const mountHoles = holes.filter(
-  (h) => (h.hole_shape ?? "circle") === "circle" && Math.abs((h.hole_diameter ?? 0) - M3_HOLE) < 0.01,
-)
-if (mountHoles.length !== 2) fail(`expected exactly 2 Ø${M3_HOLE} mm mounting holes, found ${mountHoles.length}`)
-for (const h of mountHoles) {
-  if (h.x > B.minX + board.width * 0.25) fail(`mounting hole at x=${h.x} is not on the left end`)
-  const edge = Math.min(h.x - B.minX, B.maxX - h.x, h.y - B.minY, B.maxY - h.y)
-  if (edge < 6.9 / 2 + 0.25) fail(`M3 flange (Ø6.9) at (${h.x}, ${h.y}) only ${(edge - 3.45).toFixed(2)} mm from the board edge`)
-  checkZoneEmpty(`M3 flange zone (${h.x}, ${h.y})`, circleZone(h, FLANGE_ZONE_R), { silkscreen: true })
-}
-// flange keepouts present in the design (pour + router avoidance)
-const circleKeepouts = byType("pcb_keepout").filter((k) => k.shape === "circle")
-for (const h of mountHoles)
-  if (!circleKeepouts.some((k) => Math.hypot(k.center.x - h.x, k.center.y - h.y) < 0.01 && k.radius >= FLANGE_ZONE_R - 1e-6 &&
-      k.layers.includes("top") && k.layers.includes("bottom")))
-    fail(`no Ø7.5 both-layer keepout centred on mounting hole (${h.x}, ${h.y})`)
-log(`M3 mounting holes: ${mountHoles.map((h) => `(${h.x}, ${h.y})`).join(", ")}; Ø7.5 flange zones empty on both layers`)
-
-// ------------------------------------------------- 3. zip-tie slots -------
-const slots = holes.filter((h) => h.hole_shape === "pill")
-if (slots.length < 2) fail(`expected 2 zip-tie slots, found ${slots.length}`)
-for (const s of slots) {
-  const bb = { minX: s.x - s.hole_width / 2, maxX: s.x + s.hole_width / 2, minY: s.y - s.hole_height / 2, maxY: s.y + s.hole_height / 2 }
-  const edge = Math.min(bb.minX - B.minX, B.maxX - bb.maxX, bb.minY - B.minY, B.maxY - bb.maxY)
-  if (edge < 1.0) fail(`zip-tie slot at (${s.x}, ${s.y}) leaves only ${edge.toFixed(2)} mm FR4 to the edge`)
-  for (const h of mountHoles) {
-    const d = distPointBox(h, bb)
-    if (d < FLANGE_ZONE_R) fail(`zip-tie slot at (${s.x}, ${s.y}) enters the flange zone of (${h.x}, ${h.y}) (${d.toFixed(2)} mm)`)
+// ------------------------------------------------- 2. clamping-rib margins --
+const EDGE_MARGIN = 1.2
+{
+  const strips = [
+    { name: "top", minX: B.minX, maxX: B.maxX, minY: B.maxY - EDGE_MARGIN, maxY: B.maxY },
+    { name: "bottom", minX: B.minX, maxX: B.maxX, minY: B.minY, maxY: B.minY + EDGE_MARGIN },
+  ]
+  const kos = byType("pcb_keepout").filter((k) => k.shape === "rect")
+  for (const st of strips) {
+    const covered = kos.some((k) => {
+      const kb = { minX: k.center.x - k.width / 2, maxX: k.center.x + k.width / 2, minY: k.center.y - k.height / 2, maxY: k.center.y + k.height / 2 }
+      return kb.minX <= st.minX + 1e-6 && kb.maxX >= st.maxX - 1e-6 && kb.minY <= st.minY + 1e-6 && kb.maxY >= st.maxY - 1e-6 &&
+        k.layers.includes("top") && k.layers.includes("bottom")
+    })
+    if (!covered) fail(`no both-layer keepout covers the ${st.name} ${EDGE_MARGIN} mm clamping margin`)
+    // parts whose bodies intentionally overhang an edge (U1 antenna to the
+    // right, J2 courtyard to the left) are still checked: only their
+    // courtyards inside the strip would count.
+    checkZoneEmpty(`${st.name} clamping margin`, rectZone(st))
   }
-  log(`zip-tie slot (${s.x}, ${s.y}) ${s.hole_width}x${s.hole_height} mm: ${edge.toFixed(2)} mm FR4 to edge, ` +
-    `${Math.min(...mountHoles.map((h) => distPointBox(h, bb))).toFixed(2)} mm from flange centres (zone r=${FLANGE_ZONE_R})`)
+  log(`Clamping margins: ${EDGE_MARGIN} mm strips along top and bottom edges are free of copper and parts`)
+}
+// no mounting holes / slots any more
+// (footprint-owned holes such as the USB-C locating pegs are fine)
+const boardHoles = byType("pcb_hole").filter((h) => !h.pcb_component_id)
+if (boardHoles.length) fail(`found ${boardHoles.length} board-level non-plated hole(s)/slot(s); the board should have none`)
+
+// ------------------------------------------------- 3. left service edge ----
+{
+  const j1 = pcbByRef.get("J1")
+  const j1Cu = byType("pcb_plated_hole").filter((h) => h.pcb_component_id === j1.pcb_component_id)
+  const j1Edge = Math.min(...j1Cu.map((h) => holeBox(h).minX)) - B.minX
+  if (j1Edge < 0.3 - 1e-6 || j1Edge > 0.6 + 1e-6) fail(`J1 copper is ${j1Edge.toFixed(3)} mm from the left edge (want 0.3-0.6)`)
+  log(`J1 pigtail pads: copper ${j1Edge.toFixed(3)} mm from the left edge`)
 }
 
 // ------------------------------------------------- 4. body clearance ------
@@ -325,13 +327,15 @@ for (let i = 0; i < MAJOR.length; i++)
   }
 log(`Body clearance (${MAJOR.join(",")}): min ${minGap.gap.toFixed(3)} mm (${minGap.pair}), required ${MIN_BODY_GAP} mm`)
 
-// ------------------------------------------------- 5. USB-C lip -----------
+// ------------------------------------------------- 5. USB-C lip (left) ----
+// J2 is rotated 270 (mouth -X). Its outermost silkscreen line (the shell
+// front, y = -5.394 in the footprint) must sit on the left board edge.
 {
   const j2 = pcbByRef.get("J2")
   const silk = byType("pcb_silkscreen_path").filter((e) => e.pcb_component_id === j2.pcb_component_id)
-  const lip = Math.min(...silk.flatMap((p) => p.route.map((q) => q.y)))
-  if (j2.rotation % 360 !== 0) fail(`J2 must be unrotated (mouth facing -Y), got ${j2.rotation}`)
-  if (Math.abs(lip - B.minY) > 0.02) fail(`J2 shell front lip at y=${lip.toFixed(3)} mm, expected flush with y=${B.minY}`)
+  const lip = Math.min(...silk.flatMap((p) => p.route.map((q) => q.x)))
+  if (((j2.rotation % 360) + 360) % 360 !== 270) fail(`J2 must be rotated 270 (mouth facing -X), got ${j2.rotation}`)
+  if (Math.abs(lip - B.minX) > 0.02) fail(`J2 shell front lip at x=${lip.toFixed(3)} mm, expected flush with x=${B.minX}`)
   const jb = emptyBox()
   for (const p of byType("pcb_smtpad").filter((e) => e.pcb_component_id === j2.pcb_component_id)) {
     const pb = padBox(p)
@@ -341,8 +345,8 @@ log(`Body clearance (${MAJOR.join(",")}): min ${minGap.gap.toFixed(3)} mm (${min
     const hb = holeBox(h)
     grow(jb, hb.minX, hb.minY, hb.maxX, hb.maxY)
   }
-  if (jb.minY - B.minY < 0.3) fail(`J2 copper only ${(jb.minY - B.minY).toFixed(3)} mm from bottom edge`)
-  log(`USB-C J2: shell front lip y=${lip.toFixed(3)} mm (board edge ${B.minY} mm)`)
+  if (jb.minX - B.minX < 0.3) fail(`J2 copper only ${(jb.minX - B.minX).toFixed(3)} mm from the left edge`)
+  log(`USB-C J2: faces -X, shell front lip x=${lip.toFixed(3)} mm (board edge ${B.minX} mm)`)
 }
 
 // ------------------------------------------------- 6. netlist -------------
