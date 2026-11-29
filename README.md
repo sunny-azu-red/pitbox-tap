@@ -28,6 +28,7 @@ USB-C VBUS ---- 1N5819WS --------------+                    \--- TCAN3414 -- CAN
 | `scripts/export-fab.sh`, `scripts/split_fab.py` | Build, run all gates, export the JLC files to `fabrication/`. |
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
+| `android-probe/` | Android app that probes a bike's CAN bus through a Vgate iCar Pro BLE (ELM327) adapter, to find the odometer before the boards are ordered. See its README. |
 | `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. PCB dimensions are hand-copied into its `DEFAULTS`. |
 
 `dist/` and `checks/` are build outputs and are not committed.
