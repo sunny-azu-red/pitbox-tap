@@ -7,6 +7,11 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 - **tscircuit skill:** `.claude/` stays gitignored, so the tscircuit skill isn't committed. Each machine installs it with `npx skills add tscircuit/skill`.
 - **Line endings:** `.gitattributes` keeps `gradlew` and `*.sh` LF and `*.bat` CRLF. It marks `fabrication/**` as `-text`, so Git never rewrites the byte-exact JLC files (their CSVs are CRLF).
 - **npm:** `package.json` is `"private": true`, so the repo can't be published to npm by accident.
+- **`npm run check`:** runs the README gates in order, building before the checks that read `dist/`. It used to skip the build, which only worked when an old `dist/` existed.
+- **CI:** GitHub Actions runs `npm run check` and `./gradlew test assembleDebug` on every push to `master` and every PR.
+  - `scripts/check-fab-current.mjs` compares the committed `fabrication/pitbox-tap.circuit.json` with the fresh build. It looks at every `pcb_*` and `source_*` element, ignoring warnings, errors, generated IDs and element order, so a stale `fabrication/` can't reach a JLC order unnoticed.
+  - A fresh clone reproduces the committed board exactly (checked on 2026-11-30).
+  - It compares the circuit JSON only, not the Gerber zip; `npm run fab` regenerates both together.
 
 ## Project name: Pitbox Tap (2026-11-30)
 - **Decision:** the project, repo and build outputs are called **Pitbox Tap** (`pitbox-tap`), on GitHub as `sunny-azu-red/pitbox-tap`.

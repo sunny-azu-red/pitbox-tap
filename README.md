@@ -55,6 +55,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `imports/` | JLC/EasyEDA part imports. The ESP32 (EPAD pins), USB-C and MSS6132 files are hand-edited; see DECISIONS.md. |
 | `scripts/verify-design.mjs` | Design-intent checks (antenna, clamp strips, netlist, rail math, clearance, silkscreen, JLC rotation). |
 | `scripts/verify-design.selftest.mjs` | Negative tests: each mutation must make verify-design fail. |
+| `scripts/check-fab-current.mjs` | Fails if `fabrication/` no longer matches a fresh build. Run in CI. |
 | `scripts/export-fab.sh`, `scripts/split_fab.py` | Build, run all gates, export the JLC files to `fabrication/`. |
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
@@ -101,6 +102,14 @@ npx tsci check pcb-style dist/index/circuit.json
 node scripts/verify-design.mjs
 node scripts/verify-design.selftest.mjs
 ```
+
+`npm run check` runs the same gates without exporting.
+
+### CI
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `master` and on every pull request:
+- **PCB gates:** `npm run check`, then `node scripts/check-fab-current.mjs`, which fails if `fabrication/` no longer matches a fresh build of the design. After a layout change, run `npm run fab` and commit `fabrication/` with it.
+- **Probe app:** `./gradlew test assembleDebug`. The debug APK is attached to the run for 14 days. It is signed with CI's own debug key, so uninstall a locally built copy before installing it (logs in the app's storage go with it).
 
 ### Gotchas
 

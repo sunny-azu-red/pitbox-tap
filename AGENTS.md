@@ -9,4 +9,5 @@
 - Bike safety is the top requirement (SPEC.md, "Bike safety"). Never put a part ahead of F1, never swap U4 for a transceiver with weaker bus-fault protection, and keep the STB/TXD pull-ups. CAN transmit stays possible in hardware; restrictions belong in firmware.
 - The enclosure (`enclosure/model.mjs`) holds hand-copied board size, J1 pad positions and part heights from this design in its `DEFAULTS`. Moving J1 or the board edges needs a matching enclosure change.
 - When a new design decision is made, record it in docs/DECISIONS.md.
-- Commit only when asked.
+- Commit finished, verified work without asking. Never push; the owner pushes.
+- CI (`.github/workflows/ci.yml`) runs `npm run check`, checks that `fabrication/` matches the design, and builds and tests the probe app. After a layout change, run `npm run fab` and commit `fabrication/`, or CI fails.
