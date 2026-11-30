@@ -12,6 +12,8 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - `scripts/check-fab-current.mjs` compares the committed `fabrication/pitbox-tap.circuit.json` with the fresh build. It looks at every `pcb_*` and `source_*` element, ignoring warnings, errors, generated IDs and element order, so a stale `fabrication/` can't reach a JLC order unnoticed.
   - A fresh clone reproduces the committed board exactly (checked on 2026-11-30).
   - It compares the circuit JSON only, not the Gerber zip; `npm run fab` regenerates both together.
+  - Elements are paired by their own ID, and numbers may differ by up to 0.001 mm. The first CI run on GitHub failed on 34 pours and pour-touching traces whose first 200 characters were identical, while local rebuilds matched exactly. Pour clipping gives last-digit float noise across machines, so an exact comparison was too strict. On failure, the checker names the field and both values, and CI keeps the build as the `pcb-build` artifact.
+  - CI uses the Node version in `.nvmrc`, which matches the local machine.
 
 ## Project name: Pitbox Tap (2026-11-30)
 - **Decision:** the project, repo and build outputs are called **Pitbox Tap** (`pitbox-tap`), on GitHub as `sunny-azu-red/pitbox-tap`.
