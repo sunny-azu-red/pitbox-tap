@@ -2,6 +2,12 @@
 
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## Repo setup for GitHub (2026-11-30)
+- **Agent instructions:** live in `AGENTS.md`, which any coding agent reads. `CLAUDE.md` is a one-line `@AGENTS.md` import so Claude Code loads the same rules. Edit `AGENTS.md`, not `CLAUDE.md`.
+- **tscircuit skill:** `.claude/` stays gitignored, so the tscircuit skill isn't committed. Each machine installs it with `npx skills add tscircuit/skill`.
+- **Line endings:** `.gitattributes` keeps `gradlew` and `*.sh` LF and `*.bat` CRLF. It marks `fabrication/**` as `-text`, so Git never rewrites the byte-exact JLC files (their CSVs are CRLF).
+- **npm:** `package.json` is `"private": true`, so the repo can't be published to npm by accident.
+
 ## Project name: Pitbox Tap (2026-11-30)
 - **Decision:** the project, repo and build outputs are called **Pitbox Tap** (`pitbox-tap`), on GitHub as `sunny-azu-red/pitbox-tap`.
   - Fabrication files are `fabrication/pitbox-tap-*`.

@@ -1,0 +1,20 @@
+# Normalise text files to LF in the repo
+* text=auto
+
+# Scripts that must keep their line endings on every OS
+*.sh text eol=lf
+android-probe/gradlew text eol=lf
+*.bat text eol=crlf
+
+# Fabrication outputs are byte-exact tool output (the JLC CSVs are CRLF): never convert them
+fabrication/** -text
+
+# Binary files
+*.png binary
+*.stl binary
+*.zip binary
+*.jar binary
+
+# Generated files: collapsed in GitHub diffs and left out of language stats
+fabrication/** linguist-generated
+enclosure/stl/** linguist-generated

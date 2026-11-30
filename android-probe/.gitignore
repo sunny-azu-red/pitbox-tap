@@ -1,6 +1,12 @@
 .gradle/
+.kotlin/
 build/
 app/build/
+captures/
+.cxx/
+.externalNativeBuild/
 local.properties
-.kotlin/
+*.iml
+.idea/
 *.apk
+*.aab

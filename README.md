@@ -61,6 +61,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. The board size, J1 pad positions and part heights are hand-copied into its `DEFAULTS`, so moving J1 or the board edges needs a matching enclosure change. |
 | `android-probe/` | The probe app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
 | `docs/` | Everything listed under Documentation. |
+| `AGENTS.md` | Rules for AI coding agents working on this repo. `CLAUDE.md` just imports it. |
 
 `dist/` and `checks/` are build outputs and are not committed.
 

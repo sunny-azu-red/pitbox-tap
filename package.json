@@ -1,16 +1,34 @@
 {
   "name": "pitbox-tap",
   "version": "1.0.0",
+  "private": true,
   "description": "Pitbox Tap: KTM CAN bus to BLE module (PCB, enclosure, probe app, firmware)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sunny-azu-red/pitbox-tap.git"
+  },
+  "homepage": "https://github.com/sunny-azu-red/pitbox-tap#readme",
+  "bugs": {
+    "url": "https://github.com/sunny-azu-red/pitbox-tap/issues"
+  },
   "main": "index.circuit.tsx",
   "scripts": {
     "dev": "tsci dev",
     "build": "tsci build index.circuit.tsx",
-    "check": "tsci check shorts index.circuit.tsx && tsci check pcb-style index.circuit.tsx && tsci check placement index.circuit.tsx && node scripts/verify-design.mjs && node scripts/verify-design.selftest.mjs",
+    "check": "tsci check netlist index.circuit.tsx && tsci check source index.circuit.tsx && tsci check schematic-placement index.circuit.tsx && tsci check placement index.circuit.tsx && tsci build index.circuit.tsx && tsci check shorts dist/index/circuit.json && tsci check pcb-style dist/index/circuit.json && node scripts/verify-design.mjs && node scripts/verify-design.selftest.mjs",
     "fab": "bash scripts/export-fab.sh"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "ktm",
+    "can-bus",
+    "obd",
+    "ble",
+    "esp32-c3",
+    "tscircuit",
+    "pcb",
+    "motorcycle"
+  ],
+  "author": "Sunny",
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
