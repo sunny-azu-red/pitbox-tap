@@ -3,14 +3,16 @@ name: CI
 on:
   push:
     branches: [master]
+    # A v* tag also publishes a GitHub Release (the release job below).
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to a pull request cancels its older run; runs on master are
-# never cancelled once started.
+# A newer push to a pull request cancels its older run; runs on master and
+# tags are never cancelled once started.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -61,3 +63,57 @@ jobs:
           name: pitbox-tap-probe-debug
           path: android-probe/app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
           retention-days: 14
+
+  # A v* tag publishes a GitHub Release with the JLC files and the probe APK,
+  # only after both jobs above pass for the tagged commit. The fabrication
+  # files are the committed ones, which the pcb job has just checked against
+  # a fresh build. See README.md, "Releases".
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [pcb, android-probe]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      PROBE_KEYSTORE_BASE64: ${{ secrets.PROBE_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # Signed with the release key when its secrets are set, so releases
+      # install over each other; otherwise a debug build, and the notes say so.
+      - name: Build the probe APK
+        working-directory: android-probe
+        env:
+          PROBE_KEYSTORE_PASSWORD: ${{ secrets.PROBE_KEYSTORE_PASSWORD }}
+          PROBE_KEY_ALIAS: ${{ secrets.PROBE_KEY_ALIAS }}
+          PROBE_KEY_PASSWORD: ${{ secrets.PROBE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PROBE_KEYSTORE_BASE64" ]; then
+            export PROBE_KEYSTORE="$RUNNER_TEMP/probe-release.jks"
+            printf '%s' "$PROBE_KEYSTORE_BASE64" | base64 -d > "$PROBE_KEYSTORE"
+            ./gradlew assembleRelease
+            rm -f "$PROBE_KEYSTORE"
+            echo "APK=$PWD/app/build/outputs/apk/release/pitbox-tap-probe-release.apk" >> "$GITHUB_ENV"
+            echo "APK_KIND=signed" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release key (PROBE_KEYSTORE_BASE64): the release gets a debug APK."
+            ./gradlew assembleDebug
+            echo "APK=$PWD/app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk" >> "$GITHUB_ENV"
+            echo "APK_KIND=debug" >> "$GITHUB_ENV"
+          fi
+      - name: Collect the release files
+        run: python3 scripts/release_assets.py "$TAG" "$APK" "$APK_KIND" "$RUNNER_TEMP/release"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP"/release/files/* \
+            --verify-tag --title "Pitbox Tap $TAG" \
+            --notes-file "$RUNNER_TEMP/release/notes.md" --generate-notes

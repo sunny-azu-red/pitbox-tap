@@ -2,6 +2,18 @@
 
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## Tagged releases (2026-11-30)
+- **Decision:** a pushed `v*` tag publishes a GitHub Release with the JLC files (named with the tag), the whole `fabrication/` folder as a zip, the probe APK and `SHA256SUMS`. This is the same `v*` scheme as pitbox-app.
+- **Why:** each board order has to be traceable to one fixed set of files and one commit. A downloaded `pitbox-tap-gerbers.zip` can't be told from the next revision's, but `pitbox-tap-v0.1.0-gerbers.zip` can.
+- **How:**
+  - The release job runs only after `pcb` and `android-probe` pass on the tagged commit.
+  - It publishes the committed `fabrication/` files as they are (`scripts/release_assets.py`). It doesn't rebuild them: the `pcb` job has just checked that they match a fresh build, and a rebuild on another machine differs in last-digit float noise.
+  - The release is created with `gh` and the job's own token, so no third-party release action is needed.
+- **Probe app signing:** the release key is optional and comes only from CI secrets, read through environment variables in `build.gradle.kts`. Without it, the release gets a debug APK signed with a one-off CI key, and the release notes say it won't install over other copies.
+  - A key in the repo was ruled out: anyone could then sign an update to the installed app.
+  - Failing the release without a key was ruled out: the JLC files matter more than the APK.
+- **Kept on purpose:** the version number belongs to the project, not the board revision. The notes name the board revision, read from the header of `index.circuit.tsx`.
+
 ## In line with pitbox-app (2026-11-30)
 - **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or a public endpoint with token authentication) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
 - **Never edit pitbox-app from this repo's sessions.** It has its own rules (`AGENTS.md` there). Reading it to check a fact is fine.

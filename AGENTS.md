@@ -13,7 +13,7 @@ Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its 
 - Bike safety is the top requirement (SPEC.md, "Bike safety"). Never put a part ahead of F1, never swap U4 for a transceiver with weaker bus-fault protection, and keep the STB/TXD pull-ups. CAN transmit stays possible in hardware; restrictions belong in firmware.
 - The enclosure (`enclosure/model.mjs`) holds hand-copied board size, J1 pad positions and part heights from this design in its `DEFAULTS`. Moving J1 or the board edges needs a matching enclosure change.
 - When a new design decision is made, record it in docs/DECISIONS.md. Ideas for later go in docs/ROADMAP.md.
-- Commit finished, verified work without asking. Never push; the owner pushes.
+- Commit finished, verified work without asking. Never push, and never create or push a tag: tags publish releases (README, "Releases"). The owner pushes.
 - CI (`.github/workflows/ci.yml`) runs `npm run check`, checks that `fabrication/` matches the design, and builds and tests the probe app. After a layout change, run `npm run fab` and commit `fabrication/`, or CI fails.
 - Never weaken or skip a check, a gate or the `fabrication/` freshness check to get CI green. Fabrication files go to JLCPCB as they are, so a failing gate is fixed in the design.
 - Third-party actions in CI are pinned to a commit with the tag in a comment (`uses: owner/action@<sha> # vX.Y.Z`); Dependabot proposes updates. Never pin to a bare tag.
@@ -28,6 +28,7 @@ Run these before committing. CI runs all of them again on every push.
 | `scripts/verify-design*.mjs` | `npm run check` |
 | Enclosure | `node enclosure/build.mjs` |
 | Probe app | `cd android-probe && ./gradlew test assembleDebug` |
+| Release job or `scripts/release_assets.py` | `python3 scripts/release_assets.py v0.0.0-test <debug APK> debug <scratch dir>`, then read its `notes.md` |
 | Docs only | nothing |
 
 ## Commits

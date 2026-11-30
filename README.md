@@ -56,6 +56,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `scripts/verify-design.mjs` | Design-intent checks (antenna, clamp strips, netlist, rail math, clearance, silkscreen, JLC rotation). |
 | `scripts/verify-design.selftest.mjs` | Negative tests: each mutation must make verify-design fail. |
 | `scripts/check-fab-current.mjs` | Fails if `fabrication/` no longer matches a fresh build. Run in CI. |
+| `scripts/release_assets.py` | Collects the files and notes for a tagged GitHub Release. Run in CI. |
 | `scripts/export-fab.sh`, `scripts/split_fab.py` | Build, run all gates, export the JLC files to `fabrication/`. |
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
@@ -107,9 +108,43 @@ node scripts/verify-design.selftest.mjs
 
 ### CI
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `master` and on every pull request:
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `master`, every `v*` tag and every pull request:
 - **PCB gates:** `npm run check`, then `node scripts/check-fab-current.mjs`, which fails if `fabrication/` no longer matches a fresh build of the design. After a layout change, run `npm run fab` and commit `fabrication/` with it.
 - **Probe app:** `./gradlew test assembleDebug`. The debug APK is attached to the run for 14 days. It is signed with CI's own debug key, so uninstall a locally built copy before installing it (logs in the app's storage go with it).
+
+### Releases
+
+Pushing a `v<version>` tag, as in pitbox-app, publishes a GitHub Release. CI first runs both jobs on the tagged commit, and the release job runs only when both pass.
+
+```sh
+git tag -a v0.1.0 -m v0.1.0
+git push origin v0.1.0
+```
+
+Each release holds these files, all named with the tag:
+- the JLC upload files: Gerber zip, BOM, CPL and the rotation-check list
+- the whole `fabrication/` folder as one zip
+- the probe APK
+- `SHA256SUMS`
+
+The fabrication files are the committed ones, which CI has just checked against a fresh build. The notes name the board revision (from the header of `index.circuit.tsx`) and the order steps. The version number belongs to the project, not the board: a release may change only the probe app.
+
+**Probe app signing key.** Without a release key, the release's APK is a debug build signed with a one-off CI key. It won't install over any other copy, so you have to uninstall first, and the app's logs go with it. With a release key, each release installs over the previous one. To set the key up once:
+
+```sh
+T=~/.local/android-toolchain
+$T/jdk17/bin/keytool -genkeypair -keystore ~/.android/pitbox-tap-probe-release.jks \
+  -alias probe -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Pitbox Tap probe"
+base64 -w0 ~/.android/pitbox-tap-probe-release.jks; echo
+```
+
+Then add four repository secrets on GitHub (Settings → Secrets and variables → Actions):
+- `PROBE_KEYSTORE_BASE64`: the base64 output
+- `PROBE_KEYSTORE_PASSWORD`: the password you chose
+- `PROBE_KEY_ALIAS`: `probe`
+- `PROBE_KEY_PASSWORD`: the same password (keytool's default PKCS12 keystore uses one password for both)
+
+Back up the keystore and its password outside the repo. Without them, later releases can't install over copies signed with the key.
 
 ### Gotchas
 

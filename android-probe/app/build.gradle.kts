@@ -15,9 +15,25 @@ android {
         versionName = "0.1"
     }
 
+    // The release key comes only from the environment (CI's secrets, see the
+    // README, "Releases"); it is never in the repo. Without it there is no
+    // release signing, and local builds stay debug builds as before.
+    val releaseKeystore = System.getenv("PROBE_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("PROBE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PROBE_KEY_ALIAS")
+                keyPassword = System.getenv("PROBE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
