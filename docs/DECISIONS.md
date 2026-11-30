@@ -16,7 +16,15 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 
 ## In line with pitbox-app (2026-11-30)
 - **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
-- **Never edit pitbox-app from this repo's sessions.** It has its own rules (`AGENTS.md` there). Reading it to check a fact is fine.
+- **Each repo's agents may edit the other's docs about the link, and nothing else there** (relaxed the same day; it was "never edit pitbox-app from here"). The owner had to relay every change between the two sessions by hand.
+  - **From here, in pitbox-app:** its AGENTS.md section "Pitbox Tap, the sister project", its roadmap entry "Odometer readings from Pitbox Tap", its README's Related section, `.gitignore` and `.gitattributes`.
+  - **From pitbox-app, here:** the AGENTS.md section "pitbox-app, the sister project", ROADMAP.md phase 8, the README and DECISIONS.md lines that mention pitbox-app, `.gitignore` and `.gitattributes`.
+  - **Safeguards:**
+    - Run `git status` in the other repo first.
+    - Leave alone any file its own session has uncommitted changes in.
+    - Make a separate commit there, holding only those files, in its commit format.
+    - Never push or tag: a push to pitbox-app's `master` deploys to the real data.
+  - The rule itself is in AGENTS.md, "pitbox-app, the sister project". pitbox-app's AGENTS.md has the same rule.
 - **Borrowed from pitbox-app:**
   - Actions pinned to commit SHAs with the tag in a comment, and `.github/dependabot.yml` with monthly grouped updates. A moving tag can change what CI runs without a commit here.
   - CI cancels an older run only on a pull request. A run on `master` always finishes.
