@@ -39,5 +39,5 @@ Run these before committing. CI runs all of them again on every push.
 
 [pitbox-app](https://github.com/sunny-azu-red/pitbox-app) (`~/pitbox-app` on the owner's machine) is the owner's parts and service tracker, where the odometer readings end up (ROADMAP.md, phase 8).
 - It is a separate repo with its own agent rules. Never change it from a session in this repo. You may read it to check how it works. Write down what it needs from this side in ROADMAP.md, phase 8.
-- It runs on the home network only: no authentication, no JSON API yet, never exposed to the internet.
+- It runs on the owner's home server, reachable only over the VPN: no login and no JSON API yet. Its endpoint for the phone app is specified and built there.
 - Its own facts (odometer rules, units, VIN) are summed up in ROADMAP.md, phase 8. Check them against its code before relying on them, as they may have changed.

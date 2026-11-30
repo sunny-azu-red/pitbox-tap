@@ -3,7 +3,7 @@
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
 ## In line with pitbox-app (2026-11-30)
-- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no authentication, no JSON API, never exposed to the internet. The docs used to say "cloud app" and "cloud endpoint". The phone app (phase 8) reaches it on home Wi-Fi or over the owner's VPN. Its endpoint is a pitbox-app feature, built in that repo; ROADMAP.md, phase 8, lists what this side needs from it.
+- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or a public endpoint with token authentication) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
 - **Never edit pitbox-app from this repo's sessions.** It has its own rules (`AGENTS.md` there). Reading it to check a fact is fine.
 - **Borrowed from pitbox-app:**
   - Actions pinned to commit SHAs with the tag in a comment, and `.github/dependabot.yml` with monthly grouped updates. A moving tag can change what CI runs without a commit here.
