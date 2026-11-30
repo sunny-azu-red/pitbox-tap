@@ -1,0 +1,29 @@
+# Monthly update pull requests, one per ecosystem: all of its updates in a
+# single PR, so CI runs once for them and they are merged (or reverted)
+# together. Same setup as pitbox-app.
+#
+# npm is left out on purpose: a tscircuit update changes the autorouted
+# layout, so it is a deliberate board revision (npm run fab, review, commit
+# fabrication/), never a routine bump. See docs/DECISIONS.md.
+version: 2
+updates:
+  # Actions are pinned to commits; Dependabot updates the SHA and the
+  # `# vX.Y.Z` comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+
+  # The probe app's Gradle plugins and libraries.
+  - package-ecosystem: gradle
+    directory: /android-probe
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
