@@ -168,6 +168,10 @@ node enclosure/build.mjs     # writes the STLs to enclosure/stl/
 
 See [android-probe/README.md](android-probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
 
+## Related
+
+[pitbox-app](https://github.com/sunny-azu-red/pitbox-app) is the owner's self-hosted parts and service tracker, where the odometer readings end up. Its roadmap entry "Odometer readings from Pitbox Tap" is the other side of phase 8 in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

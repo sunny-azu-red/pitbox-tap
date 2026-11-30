@@ -15,7 +15,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 - **Kept on purpose:** the version number belongs to the project, not the board revision. The notes name the board revision, read from the header of `index.circuit.tsx`.
 
 ## In line with pitbox-app (2026-11-30)
-- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or a public endpoint with token authentication) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
+- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
 - **Never edit pitbox-app from this repo's sessions.** It has its own rules (`AGENTS.md` there). Reading it to check a fact is fine.
 - **Borrowed from pitbox-app:**
   - Actions pinned to commit SHAs with the tag in a comment, and `.github/dependabot.yml` with monthly grouped updates. A moving tag can change what CI runs without a commit here.

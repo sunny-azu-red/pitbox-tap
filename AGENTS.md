@@ -42,3 +42,4 @@ Run these before committing. CI runs all of them again on every push.
 - It is a separate repo with its own agent rules. Never change it from a session in this repo. You may read it to check how it works. Write down what it needs from this side in ROADMAP.md, phase 8.
 - It runs on the owner's home server, reachable only over the VPN: no login and no JSON API yet. Its endpoint for the phone app is specified and built there.
 - Its own facts (odometer rules, units, VIN) are summed up in ROADMAP.md, phase 8. Check them against its code before relying on them, as they may have changed.
+- Keep the two repos' conventions alike (agent rules, commits, CI, releases). pitbox-app's AGENTS.md has the matching section about this repo.
