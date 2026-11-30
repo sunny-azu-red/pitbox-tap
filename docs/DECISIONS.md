@@ -34,6 +34,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - A fresh clone reproduces the committed board exactly (checked on 2026-11-30).
   - It compares the circuit JSON only, not the Gerber zip; `npm run fab` regenerates both together.
   - Elements are paired by their own ID, and numbers may differ by up to 0.001 mm. The first CI run on GitHub failed on 34 pours and pour-touching traces whose first 200 characters were identical, while local rebuilds matched exactly. Pour clipping gives last-digit float noise across machines, so an exact comparison was too strict. On failure, the checker names the field and both values, and CI keeps the build as the `pcb-build` artifact.
+  - **Pour outlines are compared as shapes** (since 2026-11-30): every vertex of each outline must lie within 0.005 mm of the other outline. A later CI run failed on the same board with 880 vs 883 vertices in two pours. The clipper leaves sub-micron edges and almost-straight vertices, and another machine's float noise keeps or drops a few of them. A design change moves a pour edge by at least a trace clearance (0.15 mm), so 0.005 mm still catches it. Tested: dropping every near-straight vertex passes; moving one vertex by 0.01 mm, a pour by 0.006 mm, a trace by 0.002 mm, or removing a pour fails. Everything else still compares at 0.001 mm.
   - CI uses the Node version in `.nvmrc`, which matches the local machine.
 
 ## Project name: Pitbox Tap (2026-11-30)
