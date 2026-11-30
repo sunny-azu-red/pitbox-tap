@@ -146,6 +146,8 @@ Then add four repository secrets on GitHub (Settings â†’ Secrets and variables â
 
 Back up the keystore and its password outside the repo. Without them, later releases can't install over copies signed with the key.
 
+The key was made on 2026-11-30. Its certificate's SHA-256 is `a0f31bdf3c37afcd6a047dbce0dd41f5489938582bcbfdbbfac420092ef428ce`. To check a downloaded APK, run `apksigner verify --print-certs <apk>` and compare.
+
 ### Gotchas
 
 - **Absolute output paths:** `npx tsci export <file> -f <fmt> -o <path>` needs an absolute `-o` path.
