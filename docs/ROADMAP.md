@@ -1,6 +1,6 @@
 # Roadmap
 
-The goal is to keep each bike's odometer up to date in pitbox-app, the owner's cloud app. The chain is: KTM CAN bus → dongle (this PCB and its firmware) → BLE → phone app → cloud endpoint.
+The goal is to keep each bike's odometer up to date in pitbox-app, the owner's self-hosted parts and service tracker. The chain is: KTM CAN bus → dongle (this PCB and its firmware) → BLE → phone app → pitbox-app on the home network.
 
 Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the odometer can be read.**
 
@@ -15,7 +15,7 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
 | 5 | **Order from JLCPCB** (assembled), using [JLC-ORDER-CHECKLIST.md](JLC-ORDER-CHECKLIST.md) | — | Boards arrive; bench bring-up passes |
 | 6 | **Firmware** in a new `firmware/` directory (ESP32-C3): listen-only CAN by default, odometer and VIN decoding, low-battery and bus-silence sleep, BLE service | — | Reads the odometer on both bikes and survives a week on the bike without draining the battery |
 | 7 | **Enclosure** (`enclosure/`): finish rev C and the open questions (tray, PCB retention, countersinks) | In progress in a separate session | Printed, fits, passes the seal test |
-| 8 | **Phone app** that reads the dongle over BLE and sends the VIN and odometer to the cloud app's endpoint | — | The cloud app shows the current odometer for each bike |
+| 8 | **Phone app** that reads the dongle over BLE and sends the VIN and odometer to pitbox-app | — | pitbox-app shows the current odometer for each bike |
 
 ## Phase notes
 
@@ -39,4 +39,10 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
 
 ### 8: phone app
 - This is a different app from the probe.
-- It reads the dongle's BLE (not the Vgate's), then posts the VIN and odometer to the cloud endpoint. The endpoint and its authentication are still to be specified.
+- It reads the dongle's BLE (not the Vgate's), then sends the VIN and odometer to pitbox-app.
+- What pitbox-app is today (checked 2026-11-30; it is a separate repo, `sunny-azu-red/pitbox-app`, changed only from its own sessions):
+  - **Home network only.** A server-rendered Go app on the owner's home server, plain HTTP, no authentication, and never exposed to the internet. The phone app reaches it on home Wi-Fi or over the owner's VPN, so it must keep the last reading and send it when it can, not expect to post from the roadside.
+  - **No JSON API.** Pages and HTML forms only. The endpoint the phone app posts to is a new feature of pitbox-app, designed and built there; this repo only states what it needs.
+  - **Vehicles carry an optional VIN.** Matching a reading to a bike by VIN needs the VIN filled in on each vehicle in pitbox-app. If the VIN can't be read (it is optional, phase 2), the phone app needs another way: the owner picks the vehicle once per dongle.
+  - **The odometer is a whole number** in pitbox-app's distance unit setting (km by default). The unit is only a label there, nothing is converted, so the phone app sends whole km, and the endpoint needs to refuse a reading while the setting isn't km.
+  - **It only accepts a reading that fits:** never below the purchase reading or the highest logged service. A lower reading from the dongle means a decode error; the phone app shows it and doesn't retry. Sending the same reading again changes nothing.

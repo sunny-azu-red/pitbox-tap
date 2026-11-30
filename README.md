@@ -1,9 +1,9 @@
 # Pitbox Tap
 
-A small module that taps into a motorcycle's diagnostic CAN bus and makes the bike's data available over Bluetooth LE. Its first job is to keep each bike's odometer up to date in **pitbox-app**, the owner's cloud app.
+A small module that taps into a motorcycle's diagnostic CAN bus and makes the bike's data available over Bluetooth LE. Its first job is to keep each bike's odometer up to date in **[pitbox-app](https://github.com/sunny-azu-red/pitbox-app)**, the owner's self-hosted parts and service tracker.
 
 ```
-KTM CAN bus ──► pitbox-tap dongle (PCB + firmware) ──BLE──► phone app ──► pitbox-app (cloud)
+KTM CAN bus ──► pitbox-tap dongle (PCB + firmware) ──BLE──► phone app ──► pitbox-app (home server)
 ```
 
 The project started as a PCB and grew into the whole chain:
@@ -38,7 +38,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 
 ## Documentation
 
-- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to cloud, and the gate before ordering boards.
+- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to pitbox-app, and the gate before ordering boards.
 - [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe app on the bikes and what to send back.
 - [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM CAN frames and the diagnostic connector, and the firmware strategy.
 - [docs/SPEC.md](docs/SPEC.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.

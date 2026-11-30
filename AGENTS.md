@@ -1,5 +1,9 @@
 # Working on this repo
 
+Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its enclosure (JSCAD), an Android probe app, and later firmware and a phone app. See [README.md](README.md) for the layout.
+
+## Rules
+
 - Read [docs/SPEC.md](docs/SPEC.md) and [docs/DECISIONS.md](docs/DECISIONS.md) before changing the design. Keep every decision listed there unless the user explicitly reopens it.
 - tscircuit docs are in `.claude/skills/tscircuit/`. That folder is not committed; if it's missing, install it with `npx skills add tscircuit/skill`. Read SKILL.md and the relevant `elements/*.md` before using a prop you haven't used here, and check unfamiliar props in `node_modules/@tscircuit/props/dist/index.d.ts`.
 - Run `tsci` through `npx` (bun is a local dev dependency). Never use sudo or global installs. `tsci export -o` needs an absolute path.
@@ -8,6 +12,32 @@
 - After every layout change, run all the gates listed in README.md. `npm run fab` runs them all and regenerates `fabrication/`.
 - Bike safety is the top requirement (SPEC.md, "Bike safety"). Never put a part ahead of F1, never swap U4 for a transceiver with weaker bus-fault protection, and keep the STB/TXD pull-ups. CAN transmit stays possible in hardware; restrictions belong in firmware.
 - The enclosure (`enclosure/model.mjs`) holds hand-copied board size, J1 pad positions and part heights from this design in its `DEFAULTS`. Moving J1 or the board edges needs a matching enclosure change.
-- When a new design decision is made, record it in docs/DECISIONS.md.
+- When a new design decision is made, record it in docs/DECISIONS.md. Ideas for later go in docs/ROADMAP.md.
 - Commit finished, verified work without asking. Never push; the owner pushes.
 - CI (`.github/workflows/ci.yml`) runs `npm run check`, checks that `fabrication/` matches the design, and builds and tests the probe app. After a layout change, run `npm run fab` and commit `fabrication/`, or CI fails.
+- Never weaken or skip a check, a gate or the `fabrication/` freshness check to get CI green. Fabrication files go to JLCPCB as they are, so a failing gate is fixed in the design.
+- Third-party actions in CI are pinned to a commit with the tag in a comment (`uses: owner/action@<sha> # vX.Y.Z`); Dependabot proposes updates. Never pin to a bare tag.
+
+## Checks the change needs
+
+Run these before committing. CI runs all of them again on every push.
+
+| Change | Run |
+|---|---|
+| PCB (`index.circuit.tsx`, `lib/`, `imports/`) | `npm run fab`, then commit `fabrication/` with it |
+| `scripts/verify-design*.mjs` | `npm run check` |
+| Enclosure | `node enclosure/build.mjs` |
+| Probe app | `cd android-probe && ./gradlew test assembleDebug` |
+| Docs only | nothing |
+
+## Commits
+
+- Small, focused commits. The subject has a type prefix and, where it helps, the part as scope (`feat(pcb):`, `fix(probe):`, `feat(enclosure):`, `docs:`, `ci:`, `chore:`), and says in plain words what changed. The body says why.
+- This matches pitbox-app's convention, so the two histories read alike.
+
+## pitbox-app, the sister project
+
+[pitbox-app](https://github.com/sunny-azu-red/pitbox-app) (`~/pitbox-app` on the owner's machine) is the owner's parts and service tracker, where the odometer readings end up (ROADMAP.md, phase 8).
+- It is a separate repo with its own agent rules. Never change it from a session in this repo. You may read it to check how it works. Write down what it needs from this side in ROADMAP.md, phase 8.
+- It runs on the home network only: no authentication, no JSON API yet, never exposed to the internet.
+- Its own facts (odometer rules, units, VIN) are summed up in ROADMAP.md, phase 8. Check them against its code before relying on them, as they may have changed.

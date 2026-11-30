@@ -2,6 +2,15 @@
 
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## In line with pitbox-app (2026-11-30)
+- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no authentication, no JSON API, never exposed to the internet. The docs used to say "cloud app" and "cloud endpoint". The phone app (phase 8) reaches it on home Wi-Fi or over the owner's VPN. Its endpoint is a pitbox-app feature, built in that repo; ROADMAP.md, phase 8, lists what this side needs from it.
+- **Never edit pitbox-app from this repo's sessions.** It has its own rules (`AGENTS.md` there). Reading it to check a fact is fine.
+- **Borrowed from pitbox-app:**
+  - Actions pinned to commit SHAs with the tag in a comment, and `.github/dependabot.yml` with monthly grouped updates. A moving tag can change what CI runs without a commit here.
+  - CI cancels an older run only on a pull request. A run on `master` always finishes.
+  - AGENTS.md: "Checks the change needs" table, the commit subject format (type prefix, plain words, why in the body), and "never weaken a check to get CI green".
+- **Dependabot leaves npm out on purpose.** A tscircuit update changes the autorouted layout, so it is a board revision: update by hand, run `npm run fab`, review the board, commit `fabrication/`. Gradle (probe app) and GitHub Actions are covered.
+
 ## Repo setup for GitHub (2026-11-30)
 - **Agent instructions:** live in `AGENTS.md`, which any coding agent reads. `CLAUDE.md` is a one-line `@AGENTS.md` import so Claude Code loads the same rules. Edit `AGENTS.md`, not `CLAUDE.md`.
 - **tscircuit skill:** `.claude/` stays gitignored, so the tscircuit skill isn't committed. Each machine installs it with `npx skills add tscircuit/skill`.
@@ -23,7 +32,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 - **Why:**
   - The project grew from a PCB into a whole chain: PCB, enclosure, probe app, firmware and phone app.
   - The odometer is only its first use, so the name doesn't mention it.
-  - It sits next to the owner's cloud app, pitbox-app.
+  - It sits next to the owner's self-hosted app, pitbox-app.
   - "Tap" means tapping into the bike's bus. It doesn't make the hardware read-only: CAN transmit stays possible in hardware, and firmware restricts it (see Rev 7).
 - **Kept on purpose:** the probe app's Android ID stays `dev.ktmodo.probe`, so installed copies update in place. The real phone app will get its own ID.
 
