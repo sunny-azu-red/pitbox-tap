@@ -13,6 +13,11 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - Request IDs 0x700–0x7FF only, never 0x7E8–0x7EF, and never an ID a module broadcasts on. Neither bike broadcasts in 0x700–0x7FF; the scan refuses to run if one does.
   - Never 10, 11, 14, 04, 23, 27, 2E, 2F, 31, 3B or 3D.
   - About 20 requests a second at most: one at a time, each waiting for its reply.
+  - Every adapter setting a request depends on must answer `OK` first, or nothing is sent: a refused `ATCAF1` would send "0104" raw, which an ECU reads as service 04, Clear DTCs.
+  - ISO-TP flow control is sent to the module's own request ID (`ATFCSH`), not to the reply ID minus 8, the adapter's default guess.
+  - No requests at all unless Discover decoded the broadcast traffic, because the broadcast IDs are what keeps requests off normal traffic.
+- **Accepted gap:** replies on 0x600–0x6FF are only seen when nothing broadcasts there. The 1290 broadcasts on 0x650, 0x6B9, 0x6E2 and 0x6F0, and a broadcast passing the reply filter would keep the adapter waiting after every request.
+- **Independent review** (2026-12-02) before the trip. Fixed: spaces-off monitoring (back to the format run 1 proved), errors ending the whole scan, flow control, unchecked adapter settings, slow and multi-frame replies on the fast path, silent stretches, weak km matches shown as candidates, Dash km parsing, Stop inside long monitors.
   - The engine runs during the scan, so the battery doesn't drain. The owner has no mains power at the garage.
 - **Not done:** extended session (10 03) or security access, even though more DIDs may be readable that way. If the odometer needs them, the owner decides.
 - **Kept:** the hardware keeps CAN transmit, and the firmware decides what to send (Rev 7). A request the Vgate finds is a plain CAN frame the ESP32-C3's TWAI can send.

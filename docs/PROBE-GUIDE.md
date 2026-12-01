@@ -27,7 +27,7 @@ About 50 minutes per bike, most of it waiting with the engine idling. Each bike 
 |---|---|---|---|---|
 | 1 | Off | Put the bike on its **center stand** near the open door. **Photograph the dash** showing the odometer and trip A (with decimals). | — | 1 min |
 | 2 | Off | Plug in the 6-pin adapter and the Vgate. | — | 1 min |
-| 3 | Ignition ON | Type the tag (`390-2021` or `1290-2024`) and the odometer in **Dash km**. **Scan**, tap ★ **IOS-Vlink**, wait for **Connected**. | — | 1 min |
+| 3 | Ignition ON | Type the tag (`390-2021` or `1290-2024`) and the odometer in **Dash km**, whole km, digits only. **Scan**, tap ★ **IOS-Vlink**, wait for **Connected**. | — | 1 min |
 | 4 | **Engine running**, neutral | Start the engine. Press **A Deep scan**. Leave the phone alone. | Listens to every ID (about 10 min), reads every PID and the VIN, then scans for diagnostic modules and reads their data, likeliest first. | **30–40 min** |
 | 5 | Engine running | When you have to stop (at least 20 min, longer is better), press **Stop** and wait for the summary. Press **Share log** and send it to yourself as a backup. | Writes `DEEP SUMMARY`. The big text says how many odometer candidates it found. | 1 min |
 | 6 | Engine running, **1st gear**, rear wheel turning on the stand (optional, see below) | Press **B Wheel watch**. Hold a steady 20–30 km/h on the dash for 3–4 minutes. Then **Stop**, neutral, engine off. **Photograph the dash** again (odometer and trip A). | Re-reads every candidate and every ID while the distance rises. | 5 min |
@@ -37,7 +37,8 @@ About 50 minutes per bike, most of it waiting with the engine idling. Each bike 
 ### Notes
 - **Step 4 runs on the engine** because there's no mains power at the garage: the alternator keeps the battery up. The log records the battery voltage between phases. If the status ever says "low", the engine has stopped.
 - **On the 390, the engine ECU only answers with the engine running.** In run 1 it ignored every request with only the ignition on. That's why step 4 runs with the engine on.
-- **Step 4 can stop early.** If the big text says **CANDIDATE(S)!** after at least 20 minutes, you can stop there. Otherwise let it run as long as you can: every extra minute reads about a thousand more identifiers.
+- **Let step 4 run as long as you can, even after "CANDIDATE(S)!" appears.** A candidate can be a coincidence, and another trip costs far more than ten more minutes of idling. Every extra minute reads about a thousand more identifiers.
+- **Don't switch to another app while a step runs** (camera included). Android may stop the probe in the background. Take the dash photos before step 3 and after step 6, or with another phone.
 - **Step 6 is optional.** It confirms that a candidate really is the live odometer, and finds the odometer if it's a counter that only changes while moving. Turning only the rear wheel may light the ABS warning, as it did when you oiled the chain, and it may leave a stored ABS fault code that a dealer would see. Last time the warning cleared by itself after a ride. Skip it if you'd rather not.
 - **Step 7, if the app says "Connection lost" when the key goes OFF:** the diagnostic port's 12 V is switched off with the ignition. That's useful for the PCB design (it answers "is the 12 V permanent?"), so note it. Turn the key ON, **Scan**, reconnect, and go on to step 8.
 - **Stop** asks the step to finish its current request and write its summary. If it hasn't stopped after 6 seconds, the app cuts the connection; the log so far is still saved.
