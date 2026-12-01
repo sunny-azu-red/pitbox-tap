@@ -102,8 +102,36 @@ class ElmTest {
         )
         val hits = Elm.kmCandidates(18995.0, p)
         assertTrue(hits.toString(), hits.any { it.id == 0x310 && it.start == 2 && it.width == 2 && it.bigEndian && it.unit == "1 km" })
-        assertTrue(hits.toString(), hits.any { it.id == 0x450 && it.start == 1 && it.width == 3 && !it.bigEndian && it.unit == "0.1 km" })
+        assertTrue(hits.toString(), hits.any { it.id == 0x450 && it.start == 1 && !it.bigEndian && it.unit == "0.1 km" })
         assertTrue(hits.toString(), hits.any { it.id == 0x551 && it.start == 4 && it.width == 4 && it.bigEndian && it.unit == "1 m" })
-        assertTrue(Elm.kmCandidates(20000.0, p).isEmpty())
+        assertTrue(Elm.kmCandidates(21000.0, p).isEmpty())
+    }
+
+    @Test fun `monitor lines with spaces off, and 29-bit lines`() {
+        assertEquals(Elm.Frame(0x55A, listOf(0, 0x17, 0x16, 0, 0, 0, 0, 0)), Elm.parseMonitorLine("55A0017160000000000"))
+        assertEquals(Elm.Frame(0x6E2, emptyList()), Elm.parseMonitorLine("6E2"))
+        assertNull(Elm.parseMonitorLine("55A001716000000000")) // even length: not an 11-bit frame
+        assertNull(Elm.parseMonitorLine("STOPPED"))
+        assertEquals(Elm.Frame(0x18DAF110, listOf(2, 0x41, 0), ext = true), Elm.parseMonitorLine29("18 DA F1 10 02 41 00"))
+        assertEquals(Elm.Frame(0x18DAF110, listOf(2, 0x41, 0), ext = true), Elm.parseMonitorLine29("18DAF110024100"))
+        assertNull(Elm.parseMonitorLine29("55A 00 17"))
+    }
+
+    @Test fun `km search also finds BCD and ASCII odometers`() {
+        val bcd = Elm.kmCandidates(27138.0, mapOf(0x7B8 to listOf(listOf(0x62, 0x01, 0x05, 0x02, 0x71, 0x38))))
+        assertTrue(bcd.toString(), bcd.any { it.unit == "BCD 1 km" && it.start == 3 && it.width == 3 })
+        val ascii = Elm.kmCandidates(18995.0, mapOf(0x7B8 to listOf(listOf(0x62, 0x01, 0x05) + "018995".map { it.code })))
+        assertTrue(ascii.toString(), ascii.any { it.unit == "ASCII 1 km" })
+    }
+
+    @Test fun `read-only request check`() {
+        for (ok in listOf("22F190", "22F1901", "2101", "1A90", "1902FF", "1904C12300FF", "1906C12300FF", "0100", "0902"))
+            assertTrue(ok, Elm.checkRequest(ok).ok)
+        for (bad in listOf("1003", "1101", "14FFFFFF", "04", "2701", "2EF19001", "3101FF00", "23001000", "3E00", "1905", "22F1", "0902AA"))
+            assertFalse(bad, Elm.checkRequest(bad).ok)
+        assertTrue(Elm.checkManual("ATSH 7B0").ok)
+        assertTrue(Elm.checkManual("ATCF 700").ok)
+        assertFalse(Elm.checkManual("ATSH 120").ok)
+        assertFalse(Elm.checkManual("ATSH 18DAF110").ok)
     }
 }

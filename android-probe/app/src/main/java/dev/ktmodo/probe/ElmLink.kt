@@ -10,8 +10,12 @@ enum class MonitorEnd { TIME_UP, ENDED_BY_ADAPTER }
 
 /** A serial pipe to an ELM327: the real BLE link or the simulator. */
 interface ElmLink {
-    /** Send one command line and return the raw reply up to (not including) the '>' prompt. */
-    fun send(cmd: String, timeoutMs: Long = 3000): String
+    /**
+     * Send one command line and return the raw reply up to (not including)
+     * the '>' prompt. [quiet]: don't log TX/RX (long sweeps log a summary
+     * instead); a timeout is still logged.
+     */
+    fun send(cmd: String, timeoutMs: Long = 3000, quiet: Boolean = false): String
 
     /**
      * Send a monitor command (ATMA) and stream reply lines to [onLine] for
@@ -73,16 +77,16 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         writeRaw(s.toByteArray(Charsets.US_ASCII))
     }
 
-    override fun send(cmd: String, timeoutMs: Long): String {
+    override fun send(cmd: String, timeoutMs: Long, quiet: Boolean): String {
         clear()
-        log("TX  $cmd")
+        if (!quiet) log("TX  $cmd")
         write(cmd + "\r")
         try {
             val r = waitPrompt(timeoutMs)
-            log("RX  ${Elm.show(r).ifEmpty { "(empty)" }}")
+            if (!quiet) log("RX  ${Elm.show(r).ifEmpty { "(empty)" }}")
             return r
         } catch (e: ElmTimeout) {
-            log("RX  (no prompt after $timeoutMs ms; partial: ${Elm.show(e.partial)})")
+            log("RX  (no prompt after $timeoutMs ms for $cmd; partial: ${Elm.show(e.partial)})")
             throw e
         }
     }

@@ -113,14 +113,42 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnScan).setOnClickListener { if (sim.isChecked) connectSim(scenario.selectedItemPosition) else startScan() }
         findViewById<Button>(R.id.btnDisconnect).setOnClickListener {
             if (busy) {
-                // Abort: closing the link makes the running step fail at once.
-                log.line("!!  aborted by the user")
-                link?.close()
+                // Ask the step to stop at its next request, so it still logs its summary;
+                // if it hasn't stopped after 6 s, closing the link makes it fail at once.
+                log.line("!!  Stop pressed")
+                probe?.requestStop()
+                setStatus("Stopping…", "finishing the current request and writing the summary")
+                ui.postDelayed({ if (busy) { log.line("!!  aborted by the user"); link?.close() } }, 6_000)
             } else run("Disconnect", needLink = false) { disconnect() }
         }
         findViewById<Button>(R.id.btnShare).setOnClickListener { shareLog() }
 
         actionButtons = listOf(
+            button(R.id.btnDeep, "Deep scan") { p ->
+                val tag = bikeTag
+                val km = dashKm
+                val t0 = System.nanoTime()
+                // the simulator runs in real time: short windows, so a dry run reaches the diagnostic scan in a minute
+                val simulated = link is SimElmLink
+                val s = p.deepScan(tag, km, bucketMs = if (simulated) 1_000 else 10_000, extMs = if (simulated) 1_000 else 20_000,
+                    captureMinMs = if (simulated) 500 else 4_000, captureMaxMs = if (simulated) 1_500 else 20_000) { step ->
+                    val min = (System.nanoTime() - t0) / 60e9
+                    setStatus(if (p.found.isEmpty()) "Deep scan: %.0f min".format(min) else "${p.found.size} CANDIDATE(S)! %.0f min".format(min),
+                        "$step · engine running · Stop whenever you need to")
+                }
+                setStatus(if (s.found.isEmpty()) "No odometer candidate" else "${s.found.size} odometer candidate(s)",
+                    "VIN ${if (s.vin.ok) s.vin.text else "not available"} · ${s.ids} CAN IDs · " +
+                        "${s.diag?.ecus?.size ?: 0} module(s) · " + (if (km == null) "no dash km entered · " else "") + "Share log")
+            },
+            button(R.id.btnKey, "Key cycle") { p ->
+                p.keyCycle { main, detail -> setStatus(main, detail) }
+                setStatus("Key cycle done", "turn the key ON again · Share log")
+            },
+            button(R.id.btnWatch, "Wheel watch") { p ->
+                val cands = p.lastDiag?.hits?.map { it.first }?.distinct().orEmpty()
+                p.watch(dashKm = dashKm, candidates = cands) { step -> setStatus("Watching…", "$step · Stop when done") }
+                setStatus("Watch done", "back to neutral, engine off · Share log")
+            },
             button(R.id.btnAll, "Run all") { p ->
                 val tag = bikeTag
                 val s = p.runAll(tag, dashKm = dashKm) { step -> setStatus("Running: $step", "$tag · leave the bike as it is until Run all ends") }
@@ -201,6 +229,9 @@ class MainActivity : Activity() {
     private fun showBusy(b: Boolean) {
         busy = b
         actionButtons.forEach { it.isEnabled = !b }
+        // long scans must not die because the phone went to sleep
+        if (b) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         findViewById<Button>(R.id.btnDisconnect).text = if (b) "Stop" else "Disconnect"
     }
 
@@ -224,9 +255,13 @@ class MainActivity : Activity() {
             return
         }
         showBusy(true)
+        probe?.clearStop()
         worker.execute {
             try {
                 action()
+            } catch (e: Probe.StopRequested) {
+                log.line("!!  $name stopped by the user")
+                setStatus("Stopped", "$name stopped · Share log")
             } catch (e: LinkLost) {
                 log.line("!!  $name: connection to the adapter lost")
                 dropLink()

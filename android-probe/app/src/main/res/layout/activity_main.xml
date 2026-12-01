@@ -96,6 +96,21 @@
         android:layout_height="wrap_content"
         android:text="▶ Run all (listen first, then read-only requests, ~3 min)" />
 
+    <Button
+        android:id="@+id/btnDeep"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="A  Deep scan* (engine running, runs until you press Stop)" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/btnWatch" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="B  Wheel watch*" />
+        <Button android:id="@+id/btnKey" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="C  Key cycle (engine off)" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

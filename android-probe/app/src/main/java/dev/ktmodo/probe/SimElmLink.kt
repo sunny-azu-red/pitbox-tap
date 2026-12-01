@@ -5,6 +5,20 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
+/**
+ * A module that answers diagnostic requests on [req] -> [resp]: UDS DIDs,
+ * KWP2000 local IDs (service 21), and stored fault codes with a snapshot.
+ * [kwp]: answers service 22 with "service not supported".
+ */
+data class SimEcu(
+    val resp: Int,
+    val dids: Map<Int, List<Int>> = emptyMap(),
+    val kwp: Boolean = false,
+    val lids: Map<Int, List<Int>> = emptyMap(),
+    val dtcs: List<Int> = emptyList(),
+    val snapshot: List<Int> = emptyList(),
+)
+
 /** A simulated bike behind a simulated adapter. */
 data class SimScenario(
     val name: String,
@@ -23,6 +37,8 @@ data class SimScenario(
     val vin: String? = null,
     /** true: only UDS 22 F190 answers the VIN (mode 09 says NO DATA). */
     val vinOnlyUds: Boolean = false,
+    /** Modules on diagnostic request IDs other than the engine ECU (0x7DF/0x7E0 -> 0x7E8). */
+    val ecus: Map<Int, SimEcu> = emptyMap(),
 ) {
     companion object {
         private fun odo55A(startTenthsKm: Long) = { n: Long ->
@@ -78,6 +94,30 @@ data class SimScenario(
             vin = "VBKTEST1290S2024X",
         )
 
+        /**
+         * No odometer on the bus at all; a dash module on 0x7B0 -> 0x7B8
+         * holds it in DID 0x0105 (0.1 km, big-endian) and has a stored fault
+         * code whose snapshot records the mileage too; a KWP2000-only
+         * module on 0x7E1 -> 0x7E9 answers service 21.
+         */
+        val DASH_DID = SimScenario(
+            name = "odometer only by diagnostic read (DID 0105)",
+            streams = bikeBus,
+            supported = setOf(0x01, 0x0C, 0x0D, 0x20, 0x21, 0x31, 0x40),
+            pidData = mapOf(0x0D to listOf(0), 0x31 to listOf(0x12, 0x34), 0x21 to listOf(0, 0)),
+            vin = "VBKTEST3902100001",
+            ecus = mapOf(
+                0x7B0 to SimEcu(
+                    resp = 0x7B8,
+                    dids = mapOf(0xF197 to "TFT DASH".map { it.code }, 0xF190 to "VBKTEST3902100001".map { it.code },
+                        0x0105 to listOf(0x00, 0xE7, 0xB6)), // 5931.8 km
+                    dtcs = listOf(0xC12300),
+                    snapshot = listOf(0x01, 0x01, 0xDD, 0x01, 0x00, 0x17, 0x2B), // record 1, 1 DID: DD01 = 5931 km
+                ),
+                0x7E1 to SimEcu(resp = 0x7E9, kwp = true, lids = mapOf(0x01 to listOf(0x11, 0x22), 0x80 to "ABS9".map { it.code })),
+            ),
+        )
+
         /** Ignition off / wrong pins: no traffic, no answers. */
         val SILENT_BUS = SimScenario(
             name = "silent bus (ignition off?)",
@@ -88,7 +128,7 @@ data class SimScenario(
             volts = "12.4V",
         )
 
-        val ALL = listOf(GEN2_390, A6_SUPPORTED, MUX_540, SILENT_BUS)
+        val ALL = listOf(GEN2_390, A6_SUPPORTED, MUX_540, DASH_DID, SILENT_BUS)
     }
 }
 
@@ -131,6 +171,7 @@ class SimElmLink(
     private var protocol = 0
     private var savedProtocol = 0 // ATSPh stores the protocol; ATZ reloads it
     private var cra: Int? = null
+    private var header = 0x7DF
     private var cf = 0
     private var cm = 0
     private var lastCmd = ""
@@ -217,6 +258,7 @@ class SimElmLink(
 
     private fun pumpFrames() {
         val t = now()
+        if (protocol == 7) return // protocol 7 only shows 29-bit frames, and this bike has none
         for ((id, period, payload) in scenario.streams) {
             val p = maxOf(1L, (period / speed).toLong())
             var due = nextDue.getOrPut(id) { t + rnd.nextLong(0, p) }
@@ -255,7 +297,7 @@ class SimElmLink(
     }
 
     private fun defaults() {
-        echo = true; headers = false; spaces = true; caf = true; cra = null; cf = 0; cm = 0
+        echo = true; headers = false; spaces = true; caf = true; cra = null; cf = 0; cm = 0; header = 0x7DF
     }
 
     private fun at(x: String) {
@@ -279,7 +321,9 @@ class SimElmLink(
             x.startsWith("CF") && x.length == 5 -> { cf = x.substring(2).toInt(16); reply("OK") }
             x.startsWith("CM") && x.length == 5 -> { cm = x.substring(2).toInt(16); reply("OK") }
             x == "AR" -> { cra = null; reply("OK") }
-            x.startsWith("SH") -> reply("OK")
+            x.startsWith("SH") && x.length == 5 -> { header = x.substring(2).toIntOrNull(16) ?: header; reply("OK") }
+            x == "AT0" || x == "AT1" || x == "AT2" -> reply("OK")
+            x.startsWith("ST") && x.length == 4 -> reply("OK")
             x == "MA" -> {
                 // on automatic protocol a real ELM327 first searches, sending requests
                 if (protocol == 0) unsafe += "ATMA on automatic protocol (protocol search transmits)"
@@ -290,28 +334,66 @@ class SimElmLink(
         }
     }
 
-    private fun fmt(data: List<Int>): String {
+    private fun fmt(data: List<Int>, from: Int = 0x7E8): String {
         val sep = if (spaces) " " else ""
         val bytes = if (headers) listOf(data.size) + data else data
         val body = bytes.joinToString(sep) { "%02X".format(it) }
-        return if (headers) "7E8$sep$body" else body
+        return if (headers) "%03X".format(from) + sep + body else body
     }
 
     /** Multi-frame ISO-TP reply as the ELM327 prints it with headers on. */
-    private fun isoTp(payload: List<Int>): String {
-        if (payload.size <= 7) return fmt(payload)
+    private fun isoTp(payload: List<Int>, from: Int = 0x7E8): String {
+        if (payload.size <= 7) return fmt(payload, from)
         val sep = if (spaces) " " else ""
+        val id = "%03X".format(from)
         val hex = { b: List<Int> -> b.joinToString(sep) { "%02X".format(it) } }
         val out = StringBuilder()
-        out.append("7E8").append(sep).append(hex(listOf(0x10 or (payload.size shr 8), payload.size and 0xFF) + payload.take(6))).append("\r")
+        out.append(id).append(sep).append(hex(listOf(0x10 or (payload.size shr 8), payload.size and 0xFF) + payload.take(6))).append("\r")
         var i = 6
         var sn = 1
         while (i < payload.size) {
             val chunk = payload.subList(i, minOf(payload.size, i + 7))
-            out.append("7E8").append(sep).append(hex(listOf(0x20 or (sn and 0x0F)) + chunk + List(7 - chunk.size) { 0xAA })).append("\r")
+            out.append(id).append(sep).append(hex(listOf(0x20 or (sn and 0x0F)) + chunk + List(7 - chunk.size) { 0xAA })).append("\r")
             i += 7; sn++
         }
         return out.toString().trimEnd('\r')
+    }
+
+    /** A reply from module [from]: shown only if it passes the receive filters, like a real ELM327. */
+    private fun answer(prefix: String, from: Int, payload: List<Int>) =
+        if (passes(from)) reply(prefix + isoTp(payload, from)) else reply(prefix + "NO DATA")
+
+    private fun ecuAnswer(prefix: String, e: SimEcu, cmd: String) {
+        val svc = cmd.substring(0, 2).toInt(16)
+        val arg = cmd.substring(2)
+        val neg = { code: Int -> answer(prefix, e.resp, listOf(0x7F, svc, code)) }
+        when (svc) {
+            0x22 -> {
+                if (e.kwp) return neg(0x11)
+                val did = arg.toInt(16)
+                val d = e.dids[did] ?: return neg(0x31)
+                answer(prefix, e.resp, listOf(0x62, did shr 8, did and 0xFF) + d)
+            }
+            0x21 -> {
+                if (e.lids.isEmpty()) return neg(0x11)
+                val lid = arg.toInt(16)
+                val d = e.lids[lid] ?: return neg(0x31)
+                answer(prefix, e.resp, listOf(0x61, lid) + d)
+            }
+            0x19 -> {
+                if (e.kwp) return neg(0x11)
+                when (arg.substring(0, 2)) {
+                    "02" -> answer(prefix, e.resp, listOf(0x59, 0x02, 0xFF) + e.dtcs.flatMap { listOf(it shr 16, (it shr 8) and 0xFF, it and 0xFF, 0x08) })
+                    "04" -> {
+                        val dtc = arg.substring(2, 8).toInt(16)
+                        if (dtc !in e.dtcs) neg(0x31)
+                        else answer(prefix, e.resp, listOf(0x59, 0x04, dtc shr 16, (dtc shr 8) and 0xFF, dtc and 0xFF, 0x08) + e.snapshot)
+                    }
+                    else -> neg(0x12)
+                }
+            }
+            else -> neg(0x11)
+        }
     }
 
     private fun bitmap(base: Int): List<Int> {
@@ -324,9 +406,17 @@ class SimElmLink(
         return out.toList()
     }
 
-    private fun obd(cmd: String) {
+    private fun obd(cmd0: String) {
         val prefix = if (protocol == 0) "SEARCHING...\r" else ""
-        if (!cmd.all { it.isDigit() || it in 'A'..'F' } || cmd.length % 2 != 0) { reply("?"); return }
+        if (!cmd0.all { it.isDigit() || it in 'A'..'F' }) { reply("?"); return }
+        // an odd last digit is the "number of replies to wait for"
+        val cmd = if (cmd0.length % 2 == 1) cmd0.dropLast(1) else cmd0
+        if (cmd.length < 2) { reply("?"); return }
+        if (caf) {
+            if (!Elm.checkRequest(cmd).ok) unsafe += "non-read-only request $cmd"
+            if (header !in 0x700..0x7FF) unsafe += "request $cmd sent to %03X, outside the diagnostic range".format(header)
+            if (scenario.streams.any { it.first == header }) unsafe += "request $cmd sent to %03X, a broadcast ID".format(header)
+        }
         if (!caf) {
             // CAF0: the bytes go out raw, without the ISO-TP length byte, so the
             // ECU reads the first data byte as the service ("0104" -> service 04!)
@@ -334,6 +424,8 @@ class SimElmLink(
             reply("NO DATA"); return
         }
         if (scenario.silentBus) { reply(prefix + "CAN ERROR"); return }
+        scenario.ecus[header]?.let { return ecuAnswer(prefix, it, cmd) }
+        if (header != 0x7DF && header != 0x7E0) { reply(prefix + "NO DATA"); return }
         val svc = cmd.substring(0, 2)
         when (svc) {
             "01" -> {

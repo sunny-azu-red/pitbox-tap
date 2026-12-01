@@ -112,6 +112,68 @@ class ProbeSimTest {
         assertTrue(summary, Regex("dash=5931.0 km, [1-9]\\d* candidate").containsMatchIn(summary))
     }
 
+    @Test fun `diagnostic scan finds the modules and the odometer DID, read-only`() = withSim(SimScenario.DASH_DID) { p, sim, logs ->
+        p.init()
+        p.discoverIds(150)
+        val r = p.diagScan(5931.0, ranges = listOf(0x0100..0x010F, 0xDD00..0xDD03))
+        val pairs = r.ecus.map { it.req to it.resp }.toSet()
+        assertTrue("modules: ${r.ecus}", setOf(0x7B0 to 0x7B8, 0x7E0 to 0x7E8, 0x7E1 to 0x7E9).all { it in pairs })
+        assertFalse(r.ecus.first { it.req == 0x7E1 }.uds) // KWP2000 only
+        assertTrue("hits: ${r.hits}", r.hits.any { it.first.request == "220105" && it.second.unit == "0.1 km" })
+        assertTrue("snapshot: ${r.hits}", r.hits.any { it.first.request.startsWith("1904") })
+        assertTrue(r.reads.any { it.ecu.req == 0x7E1 && it.request == "2101" })
+        assertTrue(r.reads.any { it.request == "22F197" && Elm.ascii(it.payload).contains("TFT DASH") })
+        assertTrue(logs.any { it.contains("ODOMETER CANDIDATE") })
+        assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+        // every bus request was read-only, and none went to a broadcast ID
+        assertTrue(sim.executed.filter(::isBusRequest).all { Elm.checkRequest(it).ok })
+    }
+
+    @Test fun `deep scan - every passive step, then diagnostics, one summary`() = withSim(SimScenario.MUX_540) { p, sim, logs ->
+        val s = p.deepScan("1290-2024", 5931.0, bucketMs = 200, didRanges = listOf(0xF190..0xF191), extMs = 300, captureMinMs = 300, captureMaxMs = 600)
+        assertTrue(s.found.toString(), s.found.any { it.startsWith("broadcast 540") })
+        assertEquals(7, s.ids)
+        assertEquals(0, s.ext)
+        assertTrue(s.vin.ok)
+        val summary = logs.last { it.startsWith("DEEP SUMMARY") }
+        assertTrue(summary, summary.contains("bike=1290-2024") && summary.contains("dash=5931 km") && Regex("candidates=[1-9]").containsMatchIn(summary))
+        // passive before the first bus request, and nothing unsafe at all
+        val firstRequest = sim.executed.indexOfFirst(::isBusRequest)
+        assertTrue(sim.executed.subList(0, firstRequest).count { it == "ATMA" } > 16)
+        assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+    }
+
+    @Test fun `long discover splits a busy bucket until the slow IDs show`() = withSim(SimScenario.GEN2_390, bufferFullAfter = 30) { p, sim, _ ->
+        p.init()
+        val d = p.discoverIds(400, split = true)
+        assertTrue(d.bufferFull > 0)
+        assertTrue(sim.executed.count { it == "ATMA" } > 16)
+        for (id in listOf(0x120, 0x129, 0x12D, 0x12E, 0x290, 0x540, 0x553, 0x55A)) assertTrue("missing %03X".format(id), id in d.ids)
+    }
+
+    @Test fun `Stop ends the deep scan cleanly with its summary`() = withSim(SimScenario.DASH_DID) { p, _, logs ->
+        Thread { Thread.sleep(1_500); p.requestStop() }.start()
+        val s = p.deepScan("390-2021", 27138.0, bucketMs = 300, extMs = 300, captureMinMs = 300, captureMaxMs = 600)
+        assertTrue(logs.any { it.contains("stopped by the user") })
+        assertTrue(logs.any { it.startsWith("DEEP SUMMARY") })
+        assertNotNull(s)
+        p.clearStop()
+        assertTrue(p.cmd("ATI").any { it.contains("ELM327") }) // the link still works
+    }
+
+    @Test fun `key cycle and watch - prompts, passive capture, then re-reads`() = withSim(SimScenario.DASH_DID) { p, sim, _ ->
+        p.init()
+        p.discoverIds(100)
+        val prompts = mutableListOf<String>()
+        p.keyCycle(offMs = 300, onMs = 400) { main, _ -> prompts += main }
+        assertEquals(6, prompts.size)
+        assertTrue(sim.executed.none(::isBusRequest))
+        p.diagScan(5931.0, ranges = listOf(0x0105..0x0105))
+        p.watch(1_500, 5931.0, p.lastDiag!!.hits.map { it.first }.distinct())
+        assertTrue(sim.executed.count { it.startsWith("220105") } >= 2) // the sweep, then the watch
+        assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+    }
+
     @Test fun `silent bus - nothing found, nothing crashes`() = withSim(SimScenario.SILENT_BUS) { p, _, _ ->
         val info = p.init()
         assertTrue(info.ok)
