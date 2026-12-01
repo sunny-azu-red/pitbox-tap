@@ -124,6 +124,8 @@ class ProbeSimTest {
         assertTrue(r.reads.any { it.ecu.req == 0x7E1 && it.request == "2101" })
         assertTrue(r.reads.any { it.request == "22F197" && Elm.ascii(it.payload).contains("TFT DASH") })
         assertTrue(logs.any { it.contains("ODOMETER CANDIDATE") })
+        // flow control goes to the module's own request ID
+        assertTrue(sim.executed.containsAll(listOf("ATFCSH7B0", "ATFCSD300000", "ATFCSM1")))
         assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
         // every bus request was read-only, and none went to a broadcast ID
         assertTrue(sim.executed.filter(::isBusRequest).all { Elm.checkRequest(it).ok })
@@ -172,6 +174,38 @@ class ProbeSimTest {
         p.watch(1_500, 5931.0, p.lastDiag!!.hits.map { it.first }.distinct())
         assertTrue(sim.executed.count { it.startsWith("220105") } >= 2) // the sweep, then the watch
         assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+    }
+
+    @Test fun `review R4 - an adapter that refuses ATCAF1 never gets a request, and the deep scan goes on`() =
+        withSim(SimScenario.DASH_DID.copy(refuseAt = setOf("CAF1"))) { p, sim, logs ->
+            assertTrue(p.manual("0104").first().startsWith("REFUSED")) // would be service 04 (Clear DTCs) if sent raw
+            p.deepScan("390-2021", 5931.0, bucketMs = 150, didRanges = listOf(0x0105..0x0105), extMs = 200, captureMinMs = 200, captureMaxMs = 300)
+            assertTrue(sim.executed.none(::isBusRequest))
+            assertTrue(logs.count { it.contains("going on with the next step") } >= 3)
+            assertTrue(logs.any { it.startsWith("DEEP SUMMARY") })
+            assertTrue("unsafe: ${sim.unsafe}", sim.unsafe.isEmpty())
+        }
+
+    @Test fun `review R9 - Stop ends a long monitor window at once`() = withSim(SimScenario.GEN2_390) { p, _, _ ->
+        p.init()
+        Thread { Thread.sleep(500); p.requestStop() }.start()
+        val t0 = System.nanoTime()
+        try {
+            p.captureIds(listOf(0x120, 0x290), perIdMs = 20_000)
+            org.junit.Assert.fail("expected StopRequested")
+        } catch (_: Probe.StopRequested) {
+        }
+        assertTrue((System.nanoTime() - t0) / 1e9 < 3.0)
+        p.clearStop()
+        assertTrue(p.cmd("ATI").any { it.contains("ELM327") })
+    }
+
+    @Test fun `review R1 - no diagnostic requests when Discover decoded nothing`() = withSim(SimScenario.DASH_DID) { p, sim, logs ->
+        p.init()
+        val r = p.diagScan(5931.0, ranges = listOf(0x0105..0x0105))
+        assertTrue(r.ecus.isEmpty())
+        assertTrue(sim.executed.none(::isBusRequest))
+        assertTrue(logs.any { it.contains("no diagnostic requests sent") })
     }
 
     @Test fun `silent bus - nothing found, nothing crashes`() = withSim(SimScenario.SILENT_BUS) { p, _, _ ->

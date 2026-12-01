@@ -10,7 +10,6 @@ A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM3
   - *Capture* then filters on one ID at a time and logs every distinct payload, with how many values each byte took. Bytes that change on every frame (rolling counters, checksums) are masked, so each multiplexed page shows as one line. A monitor cut short by `BUFFER FULL` starts again until the ID's window is used up.
   - The deep scan's Discover listens 10 s per range and splits any range that overflows into halves, down to single IDs, so a slow ID hidden among fast ones still shows up. It also listens for 29-bit frames on protocol 7.
   - *Key cycle* listens while the rider turns the key off and on, three times over different ID ranges, for values sent only at shutdown or wake-up.
-  - Monitoring runs with spaces off (`ATS0`), so each frame is about a third shorter and the adapter keeps up longer.
   - **Dash km:** type the odometer from the dash before Run all or Capture. The captured payloads are searched for it (2-4 byte fields, both byte orders, 1 km / 0.1 km / 10 m / 1 m per bit) and every match is logged as a `candidate`.
   - All of these send only adapter (AT) commands, and set their own state first: fixed protocol 6, so the adapter never runs a transmitting protocol search; `ATCSM1`, silent monitoring with no ACKs; raw frame display. They work without Init.
 - **Requests second**, on the buttons marked `*`. All are read-only, and every one is checked by `Elm.checkRequest` before it is sent:
@@ -20,7 +19,9 @@ A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM3
     1. `22 F190` to each request ID in 0x700–0x7FF, to find the modules that answer. It skips 0x7DF, 0x7E8–0x7EF and any broadcast ID, and refuses to run if a module broadcasts in that range. A module counts only if it answers twice.
     2. For each module: identification DIDs F180–F19F; KWP2000 `1A` and `21 00..FF` if it speaks them; stored fault codes with their snapshot and extended data (`19 02/04/06`), which often record the mileage.
     3. A DID sweep (`22 xxxx`), likeliest ranges first (identification, F4xx, DDxx, low manufacturer ranges, FD00–FEFF), all modules per range, then the rest of the 65536, until Stop. About 50 ms a read.
-    4. Every positive reply is searched for the dash km and logged; matches appear as `ODOMETER CANDIDATE` lines and on screen.
+    4. Every positive reply is searched for the dash km and logged. A match counts as an `ODOMETER CANDIDATE` (log and screen) only if a second read gives the same bytes; a broadcast match only if the same bytes appear in at least 3 frames. Others are logged as weak.
+  - **Safeguards:** every adapter setting a request depends on (protocol 6, CAN auto-formatting, header, reply filter) must be confirmed with `OK`, or the step stops without sending. Flow control is sent to the module's own request ID (`ATFCSH`), never left to the adapter's guess. The scan refuses to run if Discover decoded no traffic, since the broadcast IDs are what keeps requests off normal traffic. A phase that fails is logged and the deep scan goes on with the next one. After 32 silent reads from a module that was answering, the adapter is set up again and those reads repeated.
+  - **Not covered:** replies on 0x600–0x6FF when a module broadcasts there (the 1290 does). A broadcast passing the reply filter would keep the adapter waiting after every request.
 - **Manual box:** strict allowlists, checked before anything is sent.
   - Adapter commands: only a short list of harmless AT commands. `ATSH` is limited to the diagnostic range 0x700–0x7FF, except the reply IDs 0x7E8–0x7EF.
   - Bus services: only the read-only 01, 09, 19 (report types), 1A, 21 and 22.
@@ -44,12 +45,13 @@ export JAVA_HOME=$T/jdk17 ANDROID_HOME=$T/sdk
 # APK: app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
 ```
 
-`./gradlew test` runs 37 tests:
+`./gradlew test` runs 40 tests:
 - 16 parser, VIN, allowlist, read-only request and km-search unit tests.
-- 21 **end-to-end runs of the real probe logic against the simulated adapter.**
+- 24 **end-to-end runs of the real probe logic against the simulated adapter.**
   - The simulator fragments replies, echoes commands, repeats the last command on a bare CR, applies filters, overflows its buffer and hangs on purpose.
   - It also records anything a real adapter would have put on the bus unsafely: raw-mode requests and automatic protocol searches.
   - It also flags any request that isn't read-only, or that goes to an ID outside 0x700–0x7FF or to a broadcast ID.
+  - It can refuse chosen AT commands, to test that a refused setting stops the requests.
   - The tests assert that nothing like that happens. They also cover the independent review's findings: the manual box after Listen, passive steps without Init, BUFFER FULL in every bucket, link loss and a silent bus.
 
 The Bluetooth layer itself (`BleElmLink.kt`) can only be tested on the phone, so it logs every service, characteristic and the first raw notifications.

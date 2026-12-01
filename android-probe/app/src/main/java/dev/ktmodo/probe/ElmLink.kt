@@ -19,9 +19,10 @@ interface ElmLink {
 
     /**
      * Send a monitor command (ATMA) and stream reply lines to [onLine] for
-     * [durationMs], then stop it. Returns how the monitor ended.
+     * [durationMs], or until [shouldStop] says so, then stop it. Returns how
+     * the monitor ended.
      */
-    fun monitor(cmd: String, durationMs: Long, onLine: (String) -> Unit): MonitorEnd
+    fun monitor(cmd: String, durationMs: Long, shouldStop: () -> Boolean = { false }, onLine: (String) -> Unit): MonitorEnd
 
     /** Get back to a known idle prompt after a timeout. Never repeats a command. */
     fun interrupt()
@@ -127,7 +128,7 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
         }
     }
 
-    override fun monitor(cmd: String, durationMs: Long, onLine: (String) -> Unit): MonitorEnd {
+    override fun monitor(cmd: String, durationMs: Long, shouldStop: () -> Boolean, onLine: (String) -> Unit): MonitorEnd {
         clear()
         log("TX  $cmd   (monitoring for $durationMs ms)")
         write(cmd + "\r")
@@ -152,7 +153,7 @@ abstract class StreamElmLink(protected val log: (String) -> Unit) : ElmLink {
                 log("RX  (monitor ended by the adapter)")
                 return MonitorEnd.ENDED_BY_ADAPTER
             }
-            if (System.nanoTime() >= end) break
+            if (System.nanoTime() >= end || shouldStop()) break
         }
         // Time is up. Check once more under the lock: if the adapter already
         // ended the monitor, it is idle and must not be sent anything.

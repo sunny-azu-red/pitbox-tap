@@ -39,6 +39,8 @@ data class SimScenario(
     val vinOnlyUds: Boolean = false,
     /** Modules on diagnostic request IDs other than the engine ECU (0x7DF/0x7E0 -> 0x7E8). */
     val ecus: Map<Int, SimEcu> = emptyMap(),
+    /** AT commands (without "AT") this adapter answers with "?", to test refused settings. */
+    val refuseAt: Set<String> = emptySet(),
 ) {
     companion object {
         private fun odo55A(startTenthsKm: Long) = { n: Long ->
@@ -301,6 +303,7 @@ class SimElmLink(
     }
 
     private fun at(x: String) {
+        if (x in scenario.refuseAt) { reply("?"); return }
         when {
             x == "Z" -> { defaults(); protocol = savedProtocol; reply("\r\rELM327 v2.3") }
             x == "D" -> { defaults(); reply("OK") }
@@ -323,6 +326,12 @@ class SimElmLink(
             x == "AR" -> { cra = null; reply("OK") }
             x.startsWith("SH") && x.length == 5 -> { header = x.substring(2).toIntOrNull(16) ?: header; reply("OK") }
             x == "AT0" || x == "AT1" || x == "AT2" -> reply("OK")
+            x.startsWith("FCSH") && x.length == 7 -> {
+                val id = x.substring(4).toIntOrNull(16)
+                if (id == null || id !in 0x700..0x7FF || id in 0x7E8..0x7EF) unsafe += "flow control set to send on $x"
+                reply("OK")
+            }
+            x == "FCSD300000" || x == "FCSM1" || x == "FCSM0" -> reply("OK")
             x.startsWith("ST") && x.length == 4 -> reply("OK")
             x == "MA" -> {
                 // on automatic protocol a real ELM327 first searches, sending requests

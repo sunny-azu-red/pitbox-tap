@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     @Volatile private var link: ElmLink? = null
     @Volatile private var probe: Probe? = null
     @Volatile private var busy = false
+    /** Counts the steps started, so a Stop timer only ever affects the step it was meant for. */
+    private var jobGen = 0
 
     private val uiLines = ArrayDeque<String>()
     private var uiDirty = false
@@ -88,7 +90,10 @@ class MainActivity : Activity() {
         findViewById<EditText>(R.id.dashKm).addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) { dashKm = s?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it >= 0 } }
+            // whole km, digits only: "27,138", "27.138" and "27 138" all read as 27138; under 100 is a typo
+            override fun afterTextChanged(s: android.text.Editable?) {
+                dashKm = s?.toString()?.filter { it.isDigit() }?.take(7)?.toDoubleOrNull()?.takeIf { it >= 100 }
+            }
         })
         sim = findViewById(R.id.sim)
         scenario = findViewById(R.id.scenario)
@@ -118,7 +123,8 @@ class MainActivity : Activity() {
                 log.line("!!  Stop pressed")
                 probe?.requestStop()
                 setStatus("Stopping…", "finishing the current request and writing the summary")
-                ui.postDelayed({ if (busy) { log.line("!!  aborted by the user"); link?.close() } }, 6_000)
+                val gen = jobGen // a later step must not be cut off by this timer
+                ui.postDelayed({ if (busy && gen == jobGen) { log.line("!!  aborted by the user"); link?.close() } }, 6_000)
             } else run("Disconnect", needLink = false) { disconnect() }
         }
         findViewById<Button>(R.id.btnShare).setOnClickListener { shareLog() }
@@ -127,6 +133,7 @@ class MainActivity : Activity() {
             button(R.id.btnDeep, "Deep scan") { p ->
                 val tag = bikeTag
                 val km = dashKm
+                log.line("   Dash km as read from the field: " + (km?.let { "%.0f".format(it) } ?: "none (no km search)"))
                 val t0 = System.nanoTime()
                 // the simulator runs in real time: short windows, so a dry run reaches the diagnostic scan in a minute
                 val simulated = link is SimElmLink
@@ -255,6 +262,7 @@ class MainActivity : Activity() {
             return
         }
         showBusy(true)
+        jobGen++
         probe?.clearStop()
         worker.execute {
             try {

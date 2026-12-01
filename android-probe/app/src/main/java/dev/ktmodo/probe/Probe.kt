@@ -58,6 +58,20 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             listOf("TIMEOUT")
         }
 
+    /** The adapter refused or didn't confirm a setting that a request depends on. */
+    class AdapterError(msg: String) : java.io.IOException(msg)
+
+    private fun ok(c: String) = cmd(c).any { it.trim() == "OK" }
+
+    /** A setting the next bus request depends on: tried twice, then the step stops rather than send anything. */
+    private fun expectOk(c: String) {
+        repeat(2) { if (ok(c)) return }
+        throw AdapterError("the adapter did not accept $c, so nothing more is sent")
+    }
+
+    /** ATMA for [ms], ended early when the user presses Stop. */
+    private fun mon(ms: Long, onLine: (String) -> Unit) = link.monitor("ATMA", ms, { stopRequested }, onLine)
+
     /** True once we set protocol 6 on an adapter that was on automatic: [finish] puts it back. */
     @Volatile private var restoreAutoProtocol = false
 
@@ -67,13 +81,12 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
 
     /**
      * Passive steps never rely on Init having run: fixed protocol 6 (so ATMA
-     * can't start an automatic protocol search, which transmits), silent
-     * monitoring, headers on, spaces off and CAN auto-formatting off (raw frames).
+     * can't start an automatic protocol search, which transmits; checked),
+     * silent monitoring, headers and spaces on (the format run 1 proved on
+     * the Vgate) and CAN auto-formatting off (raw frames).
      */
     private fun passiveSetup() {
-        // Spaces off: each frame is about a third shorter, so the adapter's
-        // buffer fills later on a busy bus (the BLE link is the bottleneck).
-        cmd("ATE0"); cmd("ATS0"); cmd("ATH1"); cmd("ATSP6"); cmd("ATCSM1"); cmd("ATCAF0")
+        cmd("ATE0"); cmd("ATS1"); cmd("ATH1"); expectOk("ATSP6"); cmd("ATCSM1"); cmd("ATCAF0")
     }
 
     /** Reset and configure the adapter. Nothing is sent on the bus. */
@@ -106,7 +119,7 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         var other = 0
         var first: Double? = null
         var last: Double? = null
-        val end = link.monitor("ATMA", durationMs) { line ->
+        val end = mon(durationMs) { line ->
             val f = Elm.parseMonitorLine(line)
             val km = f?.let(Elm::odometer55A)
             if (km != null) {
@@ -148,9 +161,9 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             val seen = mutableSetOf<Int>()
             var full = false
             val tb = System.nanoTime()
-            link.monitor("ATMA", perBucketMs) { line ->
-                if (line.startsWith("BUFFER FULL")) { full = true; bufferFull++; log("    BUFFER FULL in bucket %03X/%03X (window cut short)".format(cf, cm)); return@monitor }
-                val f = Elm.parseMonitorLine(line) ?: return@monitor
+            mon(perBucketMs) { line ->
+                if (line.startsWith("BUFFER FULL")) { full = true; bufferFull++; log("    BUFFER FULL in bucket %03X/%03X (window cut short)".format(cf, cm)); return@mon }
+                val f = Elm.parseMonitorLine(line) ?: return@mon
                 val s = stats.getOrPut(f.id) { IdStat(first = f.data) }
                 if (s.count > 0 && f.data != s.last) s.changes++
                 s.count++
@@ -206,10 +219,10 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             while (true) {
                 val left = window - (System.nanoTime() - t) / 1_000_000
                 if (left < 300) break
-                val end = link.monitor("ATMA", left) { line ->
-                    if (line.startsWith("BUFFER FULL")) { c.bufferFull = true; return@monitor }
-                    val f = Elm.parseMonitorLine(line) ?: return@monitor
-                    if (f.id != id) return@monitor
+                val end = mon(left) { line ->
+                    if (line.startsWith("BUFFER FULL")) { c.bufferFull = true; return@mon }
+                    val f = Elm.parseMonitorLine(line) ?: return@mon
+                    if (f.id != id) return@mon
                     c.frames++
                     val n = c.payloads[f.data]
                     when {
@@ -226,10 +239,18 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             onProgress(i + 1, list.size)
         }
         reset()
-        val hits = if (dashKm != null) Elm.kmCandidates(dashKm, out.mapValues { it.value.payloads.keys }) else emptyList()
+        val all = if (dashKm != null) Elm.kmCandidates(dashKm, out.mapValues { it.value.payloads.keys }) else emptyList()
+        // Strong: the same field bytes in at least 3 frames. A counter or a sensor value that
+        // drifts through the window now and then hits once or twice with different bytes.
+        val hits = all.filter { h ->
+            val field = { p: List<Int> -> p.subList(h.start, h.start + h.width) }
+            val want = field(h.payload)
+            out[h.id]!!.payloads.entries.filter { (p, _) -> p.size >= h.start + h.width && field(p) == want }.sumOf { it.value } >= 3
+        }
         if (dashKm != null) {
-            log("== Dash km %.1f: %d candidate field(s) in the captured payloads".format(dashKm, hits.size))
+            log("== Dash km %.0f: %d candidate field(s) in the captured payloads, %d weak".format(dashKm, hits.size, all.size - hits.size))
             for (h in hits) { log("   candidate $h"); found += "broadcast $h" }
+            for (h in all - hits.toSet()) log("   weak (seen in fewer than 3 frames) $h")
         }
         return CaptureResult(out, hits)
     }
@@ -280,27 +301,31 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
     fun listenExtended(durationMs: Long = 20_000): Map<Int, IdCapture> {
         log("== Listen for 29-bit frames, ${durationMs / 1000.0} s (passive, protocol 7)")
         passiveSetup()
-        cmd("ATSP7")
-        cmd("ATCRA")
         val out = sortedMapOf<Int, IdCapture>()
         val t = System.nanoTime()
-        var restarts = 0
-        while (true) {
-            checkStop()
-            val left = durationMs - (System.nanoTime() - t) / 1_000_000
-            if (left < 300) break
-            val end = link.monitor("ATMA", left) { line ->
-                val f = Elm.parseMonitorLine29(line) ?: return@monitor
-                val c = out.getOrPut(f.id) { IdCapture(f.id, ext = true) }
-                c.frames++
-                val n = c.payloads[f.data]
-                if (n != null) c.payloads[f.data] = n + 1 else if (c.payloads.size < MAX_KEPT) c.payloads[f.data] = 1 else c.notKept++
+        try {
+            expectOk("ATSP7")
+            cmd("ATCRA")
+            var restarts = 0
+            while (true) {
+                checkStop()
+                val left = durationMs - (System.nanoTime() - t) / 1_000_000
+                if (left < 300) break
+                val end = mon(left) { line ->
+                    val f = Elm.parseMonitorLine29(line) ?: return@mon
+                    val c = out.getOrPut(f.id) { IdCapture(f.id, ext = true) }
+                    c.frames++
+                    val n = c.payloads[f.data]
+                    if (n != null) c.payloads[f.data] = n + 1 else if (c.payloads.size < MAX_KEPT) c.payloads[f.data] = 1 else c.notKept++
+                }
+                if (end != MonitorEnd.ENDED_BY_ADAPTER || ++restarts > 40) break
             }
-            if (end != MonitorEnd.ENDED_BY_ADAPTER || ++restarts > 40) break
+        } finally {
+            // back to protocol 6 whatever happened, so no later request can go out as a 29-bit frame
+            expectOk("ATSP6")
+            reset()
         }
         val secs = (System.nanoTime() - t) / 1e9
-        cmd("ATSP6")
-        reset()
         log("== 29-bit: ${out.size} ID(s)" + if (out.isEmpty()) " (none: the bus is 11-bit only)" else "")
         for (c in out.values) { c.secs = secs; logCapture(c) }
         return out
@@ -314,7 +339,7 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             checkStop()
             val c = "01%02X".format(pid)
             val p = Elm.mode01Payloads(request(c), pid).firstOrNull()
-            if (p == null) { log("   PID %02X: no reply".format(pid)); continue }
+            if (p.isNullOrEmpty()) { log("   PID %02X: no reply".format(pid)); continue }
             val v = if (p.size >= 2) (p[0] shl 8) or p[1] else p.firstOrNull() ?: 0
             val note = when (pid) {
                 0x21 -> " = $v km driven with the MIL on"
@@ -375,42 +400,57 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
     fun diagScan(dashKm: Double?, budgetMs: Long = 60 * 60_000L, ranges: List<IntRange> = DID_RANGES,
                  onStep: (String) -> Unit = {}): DiagResult {
         log("== Diagnostic scan (SENDS read-only requests: 22, 21, 1A, 19 only, default session)")
-        val broadcast = lastDiscovery?.ids?.keys ?: emptySet()
+        val disc = lastDiscovery
+        val broadcast = disc?.ids?.keys ?: emptySet()
         val ecus = mutableListOf<Ecu>()
         val reads = mutableListOf<DiagRead>()
         val hits = mutableListOf<Pair<DiagRead, Elm.KmHit>>()
         val result = DiagResult(ecus, reads, hits)
         lastDiag = result
+        // The broadcast IDs are what keeps the requests off normal traffic: without them, no requests.
+        if (disc == null || broadcast.isEmpty()) {
+            log("!!  Discover decoded no broadcast traffic, so the IDs in use are unknown: no diagnostic requests sent")
+            return result
+        }
         if (broadcast.any { it in 0x700..0x7FF }) {
             log("!!  a module broadcasts in 0x700..0x7FF (%s): the scan would talk over it, so it is skipped".format(
                 broadcast.filter { it in 0x700..0x7FF }.joinToString(" ") { "%03X".format(it) }))
             return result
         }
+        // Replies are accepted on 0x600..0x7FF only if nothing broadcasts on 0x6xx: a
+        // broadcast passing the filter would keep the adapter waiting after every request.
         val rxLow = if (broadcast.none { it in 0x600..0x6FF }) 0x600 else 0x700
-        fun setup() {
-            reset()
-            cmd("ATCAF1"); cmd("ATAT0"); cmd("ATST 19") // 100 ms per reply
-            cmd("ATCF %03X".format(rxLow and 0x700)); cmd("ATCM %03X".format(rxLow and 0x700))
-        }
         fun record(e: Ecu, c: String, p: List<Int>, label: String = c) {
             val r = DiagRead(e, c, p)
             reads += r
             log("   %s %s: %s  (%s)".format(e, label, hex(p), Elm.ascii(p)))
-            if (dashKm != null && p.isNotEmpty() && p[0] != 0x7F) {
-                for (h in Elm.kmCandidates(dashKm, mapOf(e.resp to listOf(p)))) {
-                    hits += r to h
-                    val what = "diagnostic $e $label: $h"
+            if (dashKm == null || p.isEmpty() || p[0] == 0x7F) return
+            val h = Elm.kmCandidates(dashKm, mapOf(e.resp to listOf(p)))
+            if (h.isEmpty()) return
+            // a second read must give the same bytes, or it's a coincidence in a changing value
+            val again = askAgain(e, c)
+            for (x in h) {
+                hits += r to x
+                if (again == p) {
+                    val what = "diagnostic $e $label: $x"
                     found += what
                     log("!!  ODOMETER CANDIDATE  $what")
                     onStep("ODOMETER CANDIDATE: $e $label")
-                }
+                } else log("   weak candidate (second read differs: ${again?.let(::hex) ?: "no reply"}): $e $label: $x")
             }
         }
-        fun ask(e: Ecu, c: String, timeoutMs: Long = 2000): List<Int>? = Elm.isoTpPayloads(readOnly(c, timeoutMs))[e.resp]
+        fun ask(e: Ecu, c: String, timeoutMs: Long = 2000): List<Int>? = Elm.isoTpPayloads(readOnly(c, timeoutMs))[e.resp]?.takeIf { it.isNotEmpty() }
+        /** Errors in one module or range are logged and skipped; Stop and a lost link end the scan. */
+        fun guarded(what: String, block: () -> Unit) {
+            try { block() } catch (x: StopRequested) { throw x } catch (x: LinkLost) { throw x } catch (x: Exception) {
+                log("!!  $what failed: ${x.javaClass.simpleName}: ${x.message}; going on")
+                try { link.interrupt() } catch (_: Exception) {}
+            }
+        }
 
         try {
             // 1. which modules answer
-            setup()
+            diagSetup(0x32, rxLow = rxLow) // 200 ms per reply
             val order = (0x7E0..0x7E7) + (0x700..0x7FF).filter { it !in 0x7E0..0x7EF && it != 0x7DF }
             val replyIds = mutableSetOf<Int>()
             log("   looking for modules: 22 F190 to ${order.size} request IDs, replies accepted on %03X..7FF".format(rxLow))
@@ -418,27 +458,29 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
                 checkStop()
                 if (req in broadcast || req in replyIds) continue
                 if (i % 32 == 0) onStep("Diag: looking for modules ${i + 1}/${order.size}")
-                quietCmd("ATSH %03X".format(req))
-                val replies = Elm.isoTpPayloads(readOnly("22F190")).filterKeys { it in rxLow..0x7FF && it !in broadcast }
-                for ((resp, p) in replies) {
-                    // confirm: the same module answers the same request again
-                    val again = Elm.isoTpPayloads(readOnly("22F190"))[resp]
-                    if (again == null) { log("   %03X answered %03X once, not again: ignored".format(resp, req)); continue }
-                    val e = Ecu(req, resp, p)
-                    ecus += e
-                    replyIds += resp
-                    log("== Module $e answers: ${hex(p)}" + (Elm.negative(p)?.let { "  ($it)" } ?: "  (${Elm.ascii(p)})"))
+                guarded("module search at %03X".format(req)) {
+                    diagHeader(req)
+                    val replies = Elm.isoTpPayloads(readOnly("22F190")).filter { (id, p) -> id in rxLow..0x7FF && id !in broadcast && p.isNotEmpty() }
+                    for ((resp, p) in replies) {
+                        // confirm: the same module answers the same request again
+                        val again = Elm.isoTpPayloads(readOnly("22F190"))[resp]
+                        if (again == null) { log("   %03X answered %03X once, not again: ignored".format(resp, req)); continue }
+                        val e = Ecu(req, resp, p)
+                        ecus += e
+                        replyIds += resp
+                        log("== Module $e answers: ${hex(p)}" + (Elm.negative(p)?.let { "  ($it)" } ?: "  (${Elm.ascii(p)})"))
+                    }
                 }
             }
             log("== ${ecus.size} module(s): " + ecus.joinToString(" ") + if (ecus.isEmpty()) " (none answered)" else "")
             val sweep = ecus.distinctBy { it.resp }.sortedBy { if (it.req == 0x7E0) 1 else 0 } // engine ECU last: the dash or body module is likelier
 
             // 2. identification, KWP services, fault codes
-            for (e in sweep) {
+            for (e in sweep) guarded("module $e") {
                 checkStop()
                 log("== Module $e: identification, fault codes" + if (e.uds) "" else " (answers 22 with 'service not supported': KWP2000)")
                 onStep("Diag: identifying $e")
-                setup(); cmd("ATSH %03X".format(e.req)); cmd("ATCRA %03X".format(e.resp))
+                diagSetup(0x19, e.req, e.resp)
                 if (e.uds) for (did in 0xF180..0xF19F) {
                     checkStop()
                     val c = "22%04X".format(did)
@@ -466,8 +508,8 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
                     val codes = dtc.drop(3).chunked(4).filter { it.size == 4 }.map { it.take(3) }
                     for (code in codes.take(12)) {
                         val d = code.joinToString("") { "%02X".format(it) }
-                        ask(e, "1904${d}FF")?.let { if (it[0] == 0x59) record(e, "1904${d}FF", it, "snapshot of $d") }
-                        ask(e, "1906${d}FF")?.let { if (it[0] == 0x59) record(e, "1906${d}FF", it, "extended data of $d") }
+                        ask(e, "1904${d}FF", 3000)?.let { if (it[0] == 0x59) record(e, "1904${d}FF", it, "snapshot of $d") }
+                        ask(e, "1906${d}FF", 3000)?.let { if (it[0] == 0x59) record(e, "1906${d}FF", it, "extended data of $d") }
                     }
                 } else if (dtc != null) log("   $e 19 02: ${Elm.negative(dtc) ?: hex(dtc)}")
             }
@@ -479,48 +521,118 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
             log("== DID sweep: ${udsEcus.joinToString(" ")}, ${ranges.size} range(s), $total reads; stops after ${budgetMs / 60_000} min or on Stop")
             val t0 = System.nanoTime()
             var done = 0
-            for (range in ranges) for (e in udsEcus) {
-                setup(); cmd("ATSH %03X".format(e.req)); cmd("ATCRA %03X".format(e.resp))
+            var budgetUsed = false
+            sweep@ for (range in ranges) for (e in udsEcus) {
+              if (budgetUsed) break@sweep
+              guarded("$e %04X-%04X".format(range.first, range.last)) {
+                diagSetup(0x19, e.req, e.resp)
                 // "22F190 1": the adapter returns as soon as one reply is in, instead of waiting out the timeout
-                val fast = !readOnly("22F190 1").contains("?")
+                val fast = ask(e, "22F190 1") != null
                 val nrc = sortedMapOf<Int, MutableList<Int>>()
                 var silent = 0
+                var streak = 0
+                var answered = false
                 val tr = System.nanoTime()
-                for (did in range) {
+                var did = range.first
+                while (did <= range.last) {
                     checkStop()
-                    if ((System.nanoTime() - t0) / 1_000_000 > budgetMs) { log("== DID sweep: time budget used up at $e %04X".format(did)); return result }
+                    if ((System.nanoTime() - t0) / 1_000_000 > budgetMs) { log("== DID sweep: time budget used up at $e %04X".format(did)); budgetUsed = true; return@guarded }
                     val c = "22%04X".format(did)
                     var raw = readOnly(if (fast) "$c 1" else c)
-                    var p = Elm.isoTpPayloads(raw)[e.resp]
-                    if (p != null && p[0] == 0x62 && raw.lines().any { Elm.hexTokens(it)?.getOrNull(1)?.shr(4) == 1 }) {
-                        raw = readOnly(c, 3000) // a multi-frame reply: read it again in full
-                        p = Elm.isoTpPayloads(raw)[e.resp] ?: p
+                    var p = Elm.isoTpPayloads(raw)[e.resp]?.takeIf { it.isNotEmpty() }
+                    val firstFrame = raw.lines().any { Elm.hexTokens(it)?.getOrNull(1)?.shr(4) == 1 }
+                    val code = if (p != null && p[0] == 0x7F) p.getOrNull(2) else null
+                    if (fast && ((p != null && p[0] == 0x62 && firstFrame) || code == 0x78 || code == 0x21)) {
+                        // a multi-frame reply, "response pending" or "busy": let the module finish, then read it again in full
+                        Thread.sleep(if (code == 0x21) 200 else 1_200)
+                        raw = readOnly(c, 5000)
+                        p = Elm.isoTpPayloads(raw)[e.resp]?.takeIf { it.isNotEmpty() } ?: p
                     }
                     when {
-                        p == null -> silent++
-                        p[0] == 0x7F -> nrc.getOrPut(p.getOrElse(2) { 0 }) { mutableListOf() } += did
-                        p[0] == 0x62 -> record(e, c, p)
-                        else -> log("   $e $c: unexpected ${hex(p)}")
+                        p == null -> { silent++; streak++ }
+                        p[0] == 0x7F -> { nrc.getOrPut(p.getOrElse(2) { 0 }) { mutableListOf() } += did; streak = 0; answered = true }
+                        p[0] == 0x62 -> { record(e, c, p); streak = 0; answered = true }
+                        else -> { log("   $e $c: unexpected ${hex(p)}"); streak = 0 }
                     }
                     if (++done % 128 == 0) onStep("Diag: DIDs $done/$total, $e %04X".format(did) +
                         if (found.isNotEmpty()) " · ${found.size} candidate(s)!" else "")
+                    // A module that answered before and now says nothing 32 times running: the adapter may
+                    // have reset or the module gone quiet. Set up again, check, and repeat those 32.
+                    if (streak >= 32 && answered) {
+                        log("   $e: 32 reads without a reply after %04X; setting up again".format(did))
+                        diagSetup(0x19, e.req, e.resp)
+                        streak = 0
+                        answered = false
+                        if (ask(e, "22F190") != null) { silent -= 32; done -= 32; did -= 31; continue }
+                        log("   $e no longer answers: rest of %04X-%04X skipped".format(range.first, range.last))
+                        break
+                    }
+                    did++
                 }
                 val ms = (System.nanoTime() - tr) / 1e6 / range.count()
-                log("   %s %04X-%04X: %d read(s) took %.0f ms each; no reply %d; %s".format(e, range.first, range.last, range.count(), ms, silent,
+                log("   %s %04X-%04X: %.0f ms a read; no reply %d; %s".format(e, range.first, range.last, ms, silent,
                     nrc.entries.joinToString("; ") { (code, dids) ->
                         "${Elm.nrcName(code)} x${dids.size}" + if (code != 0x31 && dids.size <= 64) " [" + dids.joinToString(" ") { "%04X".format(it) } + "]" else ""
                     }.ifEmpty { "no negative replies" }))
+              }
             }
-            log("== DID sweep finished")
+            log("== DID sweep " + if (budgetUsed) "ended by its time budget" else "finished")
         } catch (e: StopRequested) {
             log("== Diagnostic scan stopped by the user")
             throw e
         } finally {
-            log("== Diagnostic scan: ${ecus.size} module(s), ${reads.size} positive read(s), ${hits.size} odometer candidate(s)")
-            for ((r, h) in hits) log("   candidate ${r.ecu} ${r.request}: $h")
+            log("== Diagnostic scan: ${ecus.size} module(s), ${reads.size} positive read(s), ${hits.size} km match(es), ${found.size} candidate(s) in this connection")
+            for ((r, h) in hits) log("   match ${r.ecu} ${r.request}: $h")
             try { reset() } catch (_: Exception) {}
         }
         return result
+    }
+
+    /** Re-read a diagnostic request in full (no reply-count digit), for confirming a candidate. */
+    private fun askAgain(e: Ecu, c: String): List<Int>? =
+        Elm.isoTpPayloads(readOnly(c, 5000))[e.resp]?.takeIf { it.isNotEmpty() }
+
+    @Volatile private var fcOn = false
+
+    /**
+     * Request mode for diagnostics, every setting checked: protocol 6, CAN
+     * auto-formatting on (never raw), [st] x 4 ms reply timeout, fixed
+     * timing, replies filtered to [resp] (or to [rxLow]..0x7FF), and the
+     * header and flow control set to [req].
+     */
+    private fun diagSetup(st: Int, req: Int? = null, resp: Int? = null, rxLow: Int = 0x700) {
+        reset()
+        fcOn = false
+        expectOk("ATSP6"); expectOk("ATCAF1")
+        cmd("ATAT0"); cmd("ATST %02X".format(st))
+        if (resp != null) expectOk("ATCRA %03X".format(resp))
+        else { expectOk("ATCF %03X".format(rxLow and 0x700)); expectOk("ATCM %03X".format(rxLow and 0x700)) }
+        if (req != null) diagHeader(req)
+    }
+
+    /**
+     * Request header [req], and ISO-TP flow control sent to the same ID:
+     * left to itself the adapter would send it to the reply ID minus 8,
+     * which for some modules is the wrong ID, and their long replies would
+     * be cut after the first frame. Flow control is "clear to send, no
+     * block limit, no gap" (30 00 00). Both stay in 0x700..0x7FF.
+     */
+    private fun diagHeader(req: Int) {
+        check(req in 0x700..0x7FF && req !in 0x7E8..0x7EF) { "request ID %03X is outside the diagnostic range".format(req) }
+        expectOk("ATSH %03X".format(req))
+        if (fcUnsupported) return
+        if (!ok("ATFCSH %03X".format(req))) { fcRefused(); return }
+        if (!fcOn) {
+            if (!ok("ATFCSD 300000") || !ok("ATFCSM1")) { fcRefused(); return }
+            fcOn = true
+        }
+    }
+
+    @Volatile private var fcUnsupported = false
+    private fun fcRefused() {
+        fcUnsupported = true
+        cmd("ATFCSM0")
+        log("!!  the adapter refuses custom flow control: long replies may be cut after the first frame")
     }
 
     /**
@@ -553,8 +665,8 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
                 while (true) {
                     val left = ms - (System.nanoTime() - t) / 1_000_000
                     if (left < 300) break
-                    val end = link.monitor("ATMA", left) { line ->
-                        val f = Elm.parseMonitorLine(line) ?: return@monitor
+                    val end = mon(left) { line ->
+                        val f = Elm.parseMonitorLine(line) ?: return@mon
                         val key = if (phase == "OFF") -f.id - 1 else f.id // keep the two phases apart
                         val c = caps.getOrPut(key) { IdCapture(f.id) }
                         if (key !in firstSeen) firstSeen[key] = (System.nanoTime() - t) / 1e9
@@ -597,8 +709,8 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
                 log("== Watch pass $pass at %.0f s: PID 0D %s".format(secs, speed?.let { "$it km/h" } ?: "no reply"))
                 onStep("Watch pass $pass · ${speed ?: "?"} km/h · %.0f s".format(secs))
                 for (r in candidates) {
-                    reset(); cmd("ATCAF1"); cmd("ATSH %03X".format(r.ecu.req)); cmd("ATCRA %03X".format(r.ecu.resp))
-                    val p = Elm.isoTpPayloads(readOnly(r.request, 2000, quiet = false))[r.ecu.resp]
+                    diagSetup(0x19, r.ecu.req, r.ecu.resp)
+                    val p = Elm.isoTpPayloads(readOnly(r.request, 5000, quiet = false))[r.ecu.resp]
                     log("   ${r.ecu} ${r.request}: ${p?.let(::hex) ?: "no reply"}")
                 }
                 captureIds(ids, perIdMs = 1_200, dashKm = dashKm, label = "Watch pass $pass capture")
@@ -627,28 +739,35 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         var vin = PidRead(false, "not read")
         var diag: DiagResult? = null
         val init = init()
-        try {
-            onStep("Discover (long)")
-            val d = discoverIds(bucketMs, split = true) { i, n -> onStep("Discover $i/$n") }
-            ids = d.ids.size
-            // enough frames to see a multiplexed frame cycle: about 80, between 4 and 20 s per ID
-            val window = { id: Int ->
-                val s = d.ids[id]
-                val rate = if (s == null || s.secs <= 0) 1.0 else s.count / s.secs
-                (80_000 / maxOf(rate, 0.1)).toLong().coerceIn(captureMinMs, captureMaxMs)
+        /** One phase failing (an odd reply, a stuck adapter) is logged and the scan goes on; Stop and a lost link end it. */
+        fun phase(name: String, block: () -> Unit) {
+            onStep(name)
+            try { block() } catch (x: StopRequested) { throw x } catch (x: LinkLost) { throw x } catch (x: Exception) {
+                log("!!  $name failed: ${x.javaClass.simpleName}: ${x.message}; going on with the next step")
+                try { link.interrupt() } catch (_: Exception) {}
             }
-            onStep("Capture")
-            captureIds(d.ids.keys, dashKm = dashKm, windowFor = window) { i, n -> onStep("Capture $i/$n") }
-            volts()
-            onStep("29-bit listen"); ext = listenExtended(extMs).size
-            onStep("OBD PIDs")
-            val sup = supportedPids()
-            readAllPids(sup, dashKm)
-            readMode09All()
-            vin = readVin()
-            volts()
-            onStep("Diagnostic scan")
-            diag = diagScan(dashKm, diagBudgetMs, didRanges, onStep)
+        }
+        try {
+            var d: Discovery? = null
+            phase("Discover (long)") { d = discoverIds(bucketMs, split = true) { i, n -> onStep("Discover $i/$n") }; ids = d!!.ids.size }
+            d?.let { disc ->
+                // enough frames to see a multiplexed frame cycle: about 80, between 4 and 20 s per ID
+                val window = { id: Int ->
+                    val s = disc.ids[id]
+                    val rate = if (s == null || s.secs <= 0) 1.0 else s.count / s.secs
+                    (80_000 / maxOf(rate, 0.1)).toLong().coerceIn(captureMinMs, captureMaxMs)
+                }
+                phase("Capture") { captureIds(disc.ids.keys, dashKm = dashKm, windowFor = window) { i, n -> onStep("Capture $i/$n") } }
+            }
+            phase("Battery") { volts() }
+            phase("29-bit listen") { ext = listenExtended(extMs).size }
+            var sup = emptySet<Int>()
+            phase("OBD PIDs") { sup = supportedPids() }
+            phase("Every PID") { readAllPids(sup, dashKm) }
+            phase("Mode 09") { readMode09All() }
+            phase("VIN") { vin = readVin() }
+            phase("Battery") { volts() }
+            phase("Diagnostic scan") { diag = diagScan(dashKm, diagBudgetMs, didRanges, onStep) }
         } catch (e: StopRequested) {
             log("== Deep scan stopped by the user")
         } finally {
@@ -670,9 +789,11 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         cmd("ATCSM1")
     }
 
+    /** Request mode: protocol 6 and CAN auto-formatting on, both checked, so a request can never go out raw. */
     private fun prepareRequests() {
         reset()
-        cmd("ATCAF1")
+        expectOk("ATSP6")
+        expectOk("ATCAF1")
     }
 
     /** OBD-II mode 01 supported-PID bitmaps (SENDS standard read requests). */
@@ -793,7 +914,12 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         val c = command.trim()
         // A bus request must go out with CAN auto-formatting on, or the ELM sends
         // the bytes raw and "0104" becomes a 1-byte service 04 (Clear DTCs).
-        if (!c.replace(" ", "").uppercase().startsWith("AT")) cmd("ATCAF1")
+        if (!c.replace(" ", "").uppercase().startsWith("AT")) {
+            try { expectOk("ATSP6"); expectOk("ATCAF1") } catch (e: AdapterError) {
+                log("REFUSED  $command: ${e.message}")
+                return listOf("REFUSED: ${e.message}")
+            }
+        }
         return cmd(c, 5000)
     }
 
