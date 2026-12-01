@@ -2,6 +2,21 @@
 
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## Probe run 2: read-only diagnostic scan (2026-12-02)
+- **Decision:** the probe gets a **Deep scan** that finds every module answering diagnostics and sweeps its DIDs, besides the long passive capture. It was the "last resort" until now. The manual box may also address 0x700–0x7FF (it was 7DF/7E0–7E7).
+- **Why:**
+  - Run 1 found no odometer broadcast and no PID A6 on either bike.
+  - OBDSTAR's tools read KTM mileage over the diagnostic port from the dash or the "MCU" body module, so it is very likely readable there. No DID is published, so the probe has to find it.
+  - The bikes are in a remote garage for the winter. The owner asked for one trip per bike that tries everything, instead of trial and error.
+- **Safety limits, enforced in code (`Elm.checkRequest`) and checked by the simulator tests:**
+  - Read-only services only: 01, 09, 19 (report types 01/02/03/04/06/0A), 1A, 21 and 22, in the default session.
+  - Request IDs 0x700–0x7FF only, never 0x7E8–0x7EF, and never an ID a module broadcasts on. Neither bike broadcasts in 0x700–0x7FF; the scan refuses to run if one does.
+  - Never 10, 11, 14, 04, 23, 27, 2E, 2F, 31, 3B or 3D.
+  - About 20 requests a second at most: one at a time, each waiting for its reply.
+  - The engine runs during the scan, so the battery doesn't drain. The owner has no mains power at the garage.
+- **Not done:** extended session (10 03) or security access, even though more DIDs may be readable that way. If the odometer needs them, the owner decides.
+- **Kept:** the hardware keeps CAN transmit, and the firmware decides what to send (Rev 7). A request the Vgate finds is a plain CAN frame the ESP32-C3's TWAI can send.
+
 ## Tagged releases (2026-11-30)
 - **Decision:** a pushed `v*` tag publishes a GitHub Release with the JLC files (named with the tag), the whole `fabrication/` folder as a zip, the probe APK and `SHA256SUMS`. This is the same `v*` scheme as pitbox-app.
 - **Why:** each board order has to be traceable to one fixed set of files and one commit. A downloaded `pitbox-tap-gerbers.zip` can't be told from the next revision's, but `pitbox-tap-v0.1.0-gerbers.zip` can.

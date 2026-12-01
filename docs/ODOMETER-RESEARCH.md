@@ -21,7 +21,7 @@ Both bikes, Vgate iCar Pro BLE on the diagnostic port, ignition on, then the eng
 - 0x310 on the 1290 (`FF FF FF FF 78 91 00 00`, 10 Hz, constant) looked like a counter, but 0x7891 = 30865 doesn't match 18995 km.
 - 0x540 changes slowly on both bikes and may be multiplexed; it's the first thing to look at in run 2.
 
-**Run 2:** the probe's new Capture step logs every distinct payload per ID and searches them for the dash km. If that finds nothing, the next step is read-only UDS requests (service 22) to each ECU address, as in source 5 below.
+**Run 2 (planned, one trip per bike):** the probe's **Deep scan** does everything at once, engine running: a long discovery that splits busy ID ranges, a capture of every ID sized to its rate, a 29-bit listen, every OBD PID and mode 09 item, and the read-only diagnostic scan in source 5. Then a **Key cycle** capture and, optionally, a **Wheel watch** with the rear wheel turning on the center stand. Steps: [PROBE-GUIDE.md](PROBE-GUIDE.md).
 
 ## The bus at the diagnostic port
 
@@ -55,6 +55,7 @@ If 0x55A is missing, log a short ride and look for a 3-byte value that rises abo
   3. Use A6 only if its bit is set, at a low rate.
 
 ### 4. Integrated speed (needs a starting value)
+- On the 390, the engine ECU supports **PID 0x31, distance since the fault codes were cleared** (km). It is a real distance counter, so odometer = PID 31 + a fixed offset, which changes only when a dealer clears the codes. A drop in PID 31 would show that, and the phone app would ask for a new dash reading. The 1290 doesn't support PID 31. The deep scan logs its value next to the dash km.
 Add up distance from an odometer reading the rider enters once:
 - 0x12D (rear wheel) or 0x12E (smoothed), D1–D2 × 0.1 km/h. Gen-2 390 and 1390, stand-test only.
 - 0x12B, front D0–1 and rear D2–3 × 0.05627 km/h. 690 and 1290 only.
@@ -62,12 +63,24 @@ Add up distance from an odometer reading the rider enters once:
 
 Calibrate against GPS. This drifts and is not the legal odometer.
 
-### 5. Manufacturer diagnostics (last resort)
+### 5. Manufacturer diagnostics (read-only requests)
+Now the most likely source for both bikes, after run 1.
 - On a 2014 1190 Adventure, an OBDSTAR MS80 read the mileage from a chassis module (60,992 km against 61,000 on the dash). The request ID and DID aren't published.
+- OBDSTAR's odometer tools list KTM mileage correction "by OBD" (searched 2026-12-02):
+  - 1090/1190/1290 Super Adventure (2015–20) and 1290 Super Duke GT: two modules, "Chassis management system: Eldor **MCU**" and "Meter: VDO". The MS80 guide shows the mileage under the MCU's ECU information. Source: blog.obdii365.com, 2023-07-31, and eobdtool.co.uk's 1190 guide.
+  - 390 Duke 2017+: "Meter: JNS". The 2021 390 Adventure has the same dash generation, which is a guess.
+  - The "MCU 3.0" (KTM 60711033000) is sold as fitting 2017–2024 1290 Super Adventure and Super Duke, so the 2024 1290 very likely has one.
+  - So the odometer is very likely readable over diagnostics from the dash or the MCU. Their CAN IDs and DIDs are not published anywhere found.
+- The 1390's engine ECU answers UDS `22 F190` on 0x7E0/0x7E8: the only diagnostic exchange in the sruon dumps.
 - The 2015 390 Duke ECU uses KWP2000-style service 0x21 (local IDs 0x21/0x22/0x23/0x33) on 0x7E0/0x7E8. Source: lab-vex/OBDuke.
-- Rules if this is ever tried:
-  - Read-only services only (0x21 / 0x22), with the bike stationary.
-  - Never session control, security access, writes, routine control or resets.
+- On the 2021 390, 0x7E9 answered `22 F190` with NRC 0x22 (conditions not correct) with the engine off: a second module that speaks UDS, probably the ABS.
+- No KTM DID or local ID for the odometer is published. The probe therefore finds the modules and sweeps the DIDs itself, likeliest ranges first.
+- **Rules (probe and firmware):**
+  - Read-only services only: 0x22, 0x21, 0x1A, 0x19 report types 01/02/03/04/06/0A, plus OBD modes 01 and 09. All in the default session, with the bike stationary.
+  - Request IDs only in 0x700–0x7FF, where neither bike broadcasts, and never 0x7E8–0x7EF (reply IDs) or an ID some module broadcasts on. The probe checks every request against these rules before sending it.
+  - Never session control (0x10), security access (0x27), writes (0x2E/0x3B/0x3D), I/O control (0x2F), routines (0x31), memory reads (0x23), resets (0x11) or clearing fault codes (0x04/0x14).
+  - If the odometer turns out to need an extended session or security access, that is a new decision for the owner, not something the probe tries.
+- **Fault-code snapshots** (0x19 04) often record the mileage when a fault was stored, and name the DID it came from. The probe reads them for every stored code.
 
 ## VIN
 - The VIN lets each odometer reading be matched to its bike. It's optional for the dongle.

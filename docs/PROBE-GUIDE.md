@@ -13,37 +13,34 @@ App details: [../android-probe/README.md](../android-probe/README.md). Backgroun
 - Pen and paper, or a photo of each dash.
 
 ## Before you start
-- **Safety:** the app first only listens. The `*` buttons and the end of **Run all** send standard, read-only OBD queries, the same kind any scanner sends. The manual box refuses anything that could change the bike (resets, coding, clearing codes).
-- **Dry run at home:** tick **Simulated**, press **Connect sim**, then **▶ Run all**. You'll see what a good run looks like.
+- **Safety:** every step either only listens or sends read-only requests, the kind a dealer tester uses to read data. The app checks every request before it goes out, and refuses resets, coding, sessions, security access and clearing fault codes. See [DECISIONS.md](DECISIONS.md), "Probe run 2".
+- **At home:**
+  1. Install the new APK.
+  2. Dry run: tick **Simulated**, pick "odometer only by diagnostic read", press **Connect sim**, type `5931` in **Dash km**, press **A Deep scan**, and after a minute or two press **Stop**. A good run looks like that: "ODOMETER CANDIDATE" lines and a `DEEP SUMMARY`.
+  3. Charge the phone fully. The screen stays on during a scan; take a power bank if you have one.
 
-## On each bike
+## Run 2: one trip, both bikes
 
-Do the 2021 390 Adventure and the 2024 1290 Super Adventure S separately. Each gets its own log file.
+About 50 minutes per bike, most of it waiting with the engine idling. Each bike gets its own log. Do the 390 first, then the 1290.
 
-1. **Note the dash odometer.** Write down the exact value, or take a photo of the dash. You'll type it into the app too: this is how the CAN values get matched.
-2. **Connect the adapter.**
-   - Bike off. Plug the 6-pin adapter into the diagnostic connector (under the seat), then the Vgate into it.
-   - Turn the ignition **ON** and leave the engine **OFF**. Wait for the dash to finish its start-up sweep.
-3. **Connect the app.**
-   - Type the bike tag, exactly `390-2021` or `1290-2024`, and the dash odometer in **Dash km** (whole km).
-   - Press **Scan** and tap ★ **IOS-Vlink**. Grant the Bluetooth permissions the first time.
-   - Wait for **Connected**.
-4. **Press ▶ Run all** and leave the phone alone for about three minutes. It runs, in order:
-   1. Init: the adapter only.
-   2. Listen for 0x55A, 15 s, passive.
-   3. Discover all CAN IDs, about 32 s, passive.
-   4. Capture each ID found, 2.5 s each, passive, and search the payloads for the dash km.
-   5. Supported OBD PIDs.
-   6. The odometer through PID A6, if the bike supports it.
-   7. The VIN.
-5. **Read the result.** The big text shows the odometer, the number of km candidates, or "no odometer"; the small text shows the VIN. The log ends with a `SUMMARY` line. If the km on screen matches the dash, write "match" on your note.
-6. **Share log.** Send the file to yourself, for example by Drive or email, and keep the file name.
-7. **Optional, very useful: an engine-running capture.**
-   - Start the engine and keep the bike on its stand. Press **3 Discover**, then **3b Capture**, and wait for each to finish (about 30 s, then about 2 min).
-   - On the 390, the engine ECU only answered OBD requests after the engine had been started (2026-11-30). If the PIDs or VIN come back empty with the engine off, run **4 PIDs\*** and **VIN\*** again with it running.
-   - Then **Share log** again. Running-engine traffic shows which IDs carry speed and RPM.
-   - If you can, a short ride with a passenger holding the phone, pressing **2 Listen 55A** every few km, shows whether the value moves with the distance ridden.
-8. Press **Disconnect** before unplugging. This puts the Vgate's protocol setting back to automatic, as it was for your car. Then ignition off and unplug.
+| # | Bike | You do | The app does | Time |
+|---|---|---|---|---|
+| 1 | Off | Put the bike on its **center stand** near the open door. **Photograph the dash** showing the odometer and trip A (with decimals). | — | 1 min |
+| 2 | Off | Plug in the 6-pin adapter and the Vgate. | — | 1 min |
+| 3 | Ignition ON | Type the tag (`390-2021` or `1290-2024`) and the odometer in **Dash km**. **Scan**, tap ★ **IOS-Vlink**, wait for **Connected**. | — | 1 min |
+| 4 | **Engine running**, neutral | Start the engine. Press **A Deep scan**. Leave the phone alone. | Listens to every ID (about 10 min), reads every PID and the VIN, then scans for diagnostic modules and reads their data, likeliest first. | **30–40 min** |
+| 5 | Engine running | When you have to stop (at least 20 min, longer is better), press **Stop** and wait for the summary. Press **Share log** and send it to yourself as a backup. | Writes `DEEP SUMMARY`. The big text says how many odometer candidates it found. | 1 min |
+| 6 | Engine running, **1st gear**, rear wheel turning on the stand (optional, see below) | Press **B Wheel watch**. Hold a steady 20–30 km/h on the dash for 3–4 minutes. Then **Stop**, neutral, engine off. **Photograph the dash** again (odometer and trip A). | Re-reads every candidate and every ID while the distance rises. | 5 min |
+| 7 | Engine **off**, then follow the screen | Press **C Key cycle**. The big text says **Turn the key OFF** and **Turn the key ON**, three times. Don't start the engine. | Listens while the modules shut down and wake up. Some send a value only then. | 3 min |
+| 8 | Ignition ON | Press **Share log**, then **Disconnect**. Ignition off, unplug. | — | 1 min |
+
+### Notes
+- **Step 4 runs on the engine** because there's no mains power at the garage: the alternator keeps the battery up. The log records the battery voltage between phases. If the status ever says "low", the engine has stopped.
+- **On the 390, the engine ECU only answers with the engine running.** In run 1 it ignored every request with only the ignition on. That's why step 4 runs with the engine on.
+- **Step 4 can stop early.** If the big text says **CANDIDATE(S)!** after at least 20 minutes, you can stop there. Otherwise let it run as long as you can: every extra minute reads about a thousand more identifiers.
+- **Step 6 is optional.** It confirms that a candidate really is the live odometer, and finds the odometer if it's a counter that only changes while moving. Turning only the rear wheel may light the ABS warning, as it did when you oiled the chain, and it may leave a stored ABS fault code that a dealer would see. Last time the warning cleared by itself after a ride. Skip it if you'd rather not.
+- **Step 7, if the app says "Connection lost" when the key goes OFF:** the diagnostic port's 12 V is switched off with the ignition. That's useful for the PCB design (it answers "is the 12 V permanent?"), so note it. Turn the key ON, **Scan**, reconnect, and go on to step 8.
+- **Stop** asks the step to finish its current request and write its summary. If it hasn't stopped after 6 seconds, the app cuts the connection; the log so far is still saved.
 
 ## If something goes wrong
 
@@ -59,8 +56,9 @@ Do the 2021 390 Adventure and the 2024 1290 Super Adventure S separately. Each g
 
 ## What to send back
 For each bike:
-1. The **log file(s)**, `probe-390-2021-….txt` and `probe-1290-2024-….txt`. Put them in `android-probe/logs/`, which git ignores because they hold the real VINs. Include the engine-running ones if you made them.
-2. The **dash odometer** you noted, and the photo if you took one.
-3. Anything odd you saw: warning lights, errors on screen, the app freezing.
+1. The log file, `probe-390-2021-….txt` or `probe-1290-2024-….txt`. Put it in `android-probe/logs/`, which git ignores because it holds the real VIN.
+2. The dash photos from steps 1 and 6.
+3. Whether the ABS warning came on in step 6, and whether "Connection lost" appeared in step 7.
+4. Anything odd you saw: warning lights, errors on screen, the app freezing.
 
 Then hand them over in a new chat here.
