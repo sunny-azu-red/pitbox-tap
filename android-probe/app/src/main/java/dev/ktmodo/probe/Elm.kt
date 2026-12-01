@@ -149,6 +149,39 @@ object Elm {
     fun odometer55A(f: Frame): Double? =
         if (f.id == 0x55A && f.data.size >= 3) ((f.data[0] shl 16) or (f.data[1] shl 8) or f.data[2]) / 10.0 else null
 
+    /** One place in a captured payload that decodes to the odometer the rider read off the dash. */
+    data class KmHit(val id: Int, val start: Int, val width: Int, val bigEndian: Boolean, val unit: String, val km: Double, val payload: List<Int>) {
+        override fun toString() = "%03X bytes %d-%d %s, %s per bit -> %.2f km   (%s)".format(
+            id, start, start + width - 1, if (bigEndian) "big-endian" else "little-endian", unit, km,
+            payload.joinToString(" ") { "%02X".format(it) })
+    }
+
+    private val KM_UNITS = listOf("1 km" to 1.0, "0.1 km" to 10.0, "0.01 km" to 100.0, "1 m" to 1000.0)
+
+    /**
+     * Search captured payloads for the dash odometer [dashKm]: every
+     * byte-aligned 2-, 3- and 4-byte field, both byte orders, scaled as km,
+     * 0.1 km, 10 m or 1 m. The dash shows whole km and may round either way,
+     * so a field matches if it lies within [dashKm - 1, dashKm + 1.5).
+     * Returns one hit per (ID, field, order, unit), first payload kept.
+     */
+    fun kmCandidates(dashKm: Double, payloads: Map<Int, Collection<List<Int>>>): List<KmHit> {
+        val hits = linkedMapOf<List<Any>, KmHit>()
+        for ((id, list) in payloads) for (p in list) for (w in 2..4) for (s in 0..p.size - w) {
+            val f = p.subList(s, s + w)
+            for (be in listOf(true, false)) {
+                val bytes = if (be) f else f.reversed()
+                val v = bytes.fold(0L) { acc, b -> (acc shl 8) or b.toLong() }
+                for ((unit, perKm) in KM_UNITS) {
+                    val km = v / perKm
+                    if (km >= dashKm - 1.0 && km < dashKm + 1.5)
+                        hits.getOrPut(listOf(id, s, w, be, unit)) { KmHit(id, s, w, be, unit, km, p) }
+                }
+            }
+        }
+        return hits.values.toList()
+    }
+
     /** Result of the manual-command allowlist check. */
     data class Verdict(val ok: Boolean, val reason: String)
 

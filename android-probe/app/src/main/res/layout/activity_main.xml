@@ -21,6 +21,15 @@
             android:inputType="text"
             android:singleLine="true" />
 
+        <EditText
+            android:id="@+id/dashKm"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="0.7"
+            android:hint="Dash km"
+            android:inputType="numberDecimal"
+            android:singleLine="true" />
+
         <CheckBox
             android:id="@+id/sim"
             android:layout_width="wrap_content"
@@ -85,7 +94,7 @@
         android:id="@+id/btnAll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="▶ Run all (listen first, then read-only requests, ~1 min)" />
+        android:text="▶ Run all (listen first, then read-only requests, ~3 min)" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -95,6 +104,7 @@
         <Button android:id="@+id/btnInit" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="1 Init" />
         <Button android:id="@+id/btnListen" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="2 Listen 55A" />
         <Button android:id="@+id/btnDiscover" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="3 Discover" />
+        <Button android:id="@+id/btnCapture" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="3b Capture" />
     </LinearLayout>
 
     <LinearLayout
@@ -111,7 +121,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="1-3 are passive (listen only). * sends a standard read-only OBD-II request."
+        android:text="1-3b are passive (listen only). * sends a standard read-only OBD-II request. Enter the dash km before Run all or Capture."
         android:textSize="11sp" />
 
     <LinearLayout

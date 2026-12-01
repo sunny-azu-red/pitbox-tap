@@ -16,6 +16,13 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
     data class IdStat(var count: Int = 0, var first: List<Int> = emptyList(), var last: List<Int> = emptyList(), var changes: Int = 0, var secs: Double = 0.0)
     data class Discovery(val ids: Map<Int, IdStat>, val seconds: Double, val bufferFull: Int)
     data class PidRead(val ok: Boolean, val text: String, val km: Double? = null)
+    /** Every distinct payload of one ID (up to [MAX_KEPT]), with how often it was seen. */
+    data class IdCapture(val id: Int, var frames: Int = 0, var secs: Double = 0.0, val payloads: LinkedHashMap<List<Int>, Int> = linkedMapOf(), var notKept: Int = 0, var bufferFull: Boolean = false)
+    data class CaptureResult(val ids: Map<Int, IdCapture>, val hits: List<Elm.KmHit>)
+
+    /** The IDs the last Discover found, so Capture can run on its own. */
+    @Volatile var lastDiscovery: Discovery? = null
+        private set
 
     /** Send an AT/OBD command and return its reply lines (echo stripped). Timeouts are logged and resynced. */
     fun cmd(c: String, timeoutMs: Long = 3000): List<String> =
@@ -128,7 +135,62 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         }
         if (0x55A in stats) log("   0x55A present: candidate odometer ${"%.1f".format(Elm.odometer55A(Elm.Frame(0x55A, stats[0x55A]!!.last)))} km")
         reset()
-        return Discovery(stats, (System.nanoTime() - t0) / 1e9, bufferFull)
+        return Discovery(stats, (System.nanoTime() - t0) / 1e9, bufferFull).also { lastDiscovery = it }
+    }
+
+    /**
+     * Passive capture, one ID at a time (ATCRA <id>), [perIdMs] each: logs
+     * every distinct payload, which shows multiplexed frames and slow
+     * counters that Discover's first/last columns miss. If [dashKm] is
+     * given, the payloads are searched for it (see [Elm.kmCandidates]).
+     * Runs Discover first if it hasn't run in this connection.
+     */
+    fun captureIds(ids: Collection<Int>? = null, perIdMs: Long = 2_500, dashKm: Double? = null, onProgress: (Int, Int) -> Unit = { _, _ -> }): CaptureResult {
+        val list = (ids ?: (lastDiscovery ?: discoverIds()).ids.keys).sorted()
+        log("== Capture: ${list.size} ID(s) x ${perIdMs / 1000.0} s each, every distinct payload (passive)")
+        passiveSetup()
+        val out = sortedMapOf<Int, IdCapture>()
+        for ((i, id) in list.withIndex()) {
+            cmd("ATCRA %03X".format(id))
+            val c = IdCapture(id)
+            val t = System.nanoTime()
+            link.monitor("ATMA", perIdMs) { line ->
+                if (line.startsWith("BUFFER FULL")) { c.bufferFull = true; return@monitor }
+                val f = Elm.parseMonitorLine(line) ?: return@monitor
+                if (f.id != id) return@monitor
+                c.frames++
+                val n = c.payloads[f.data]
+                when {
+                    n != null -> c.payloads[f.data] = n + 1
+                    c.payloads.size < MAX_KEPT -> c.payloads[f.data] = 1
+                    else -> c.notKept++
+                }
+            }
+            c.secs = (System.nanoTime() - t) / 1e9
+            out[id] = c
+            logCapture(c)
+            onProgress(i + 1, list.size)
+        }
+        reset()
+        val hits = if (dashKm != null) Elm.kmCandidates(dashKm, out.mapValues { it.value.payloads.keys }) else emptyList()
+        if (dashKm != null) {
+            log("== Dash km %.1f: %d candidate field(s) in the captured payloads".format(dashKm, hits.size))
+            for (h in hits) log("   candidate $h")
+        }
+        return CaptureResult(out, hits)
+    }
+
+    private fun logCapture(c: IdCapture) {
+        val hex = { d: List<Int> -> d.joinToString(" ") { "%02X".format(it) } }
+        // how many different values each byte position took: a mux index or a slow counter stands out
+        val width = c.payloads.keys.maxOfOrNull { it.size } ?: 0
+        val perByte = (0 until width).joinToString(" ") { b -> c.payloads.keys.mapNotNull { it.getOrNull(b) }.toSet().size.toString() }
+        log("   %03X  %d frame(s) in %.1f s, %d distinct%s%s   values per byte: %s".format(
+            c.id, c.frames, c.secs, c.payloads.size + c.notKept,
+            if (c.notKept > 0) " (first $MAX_KEPT kept)" else "",
+            if (c.bufferFull) ", BUFFER FULL" else "", perByte))
+        for ((p, n) in c.payloads.entries.take(MAX_SHOWN)) log("        %-23s  x%-4d %s".format(hex(p), n, Elm.ascii(p)))
+        if (c.payloads.size > MAX_SHOWN) log("        … ${c.payloads.size - MAX_SHOWN} more distinct payload(s) not shown")
     }
 
     /** Back to plain request mode: defaults, no filters, CAN auto-formatting on. */
@@ -224,26 +286,29 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
     private fun request(c: String, timeoutMs: Long = 4000): String =
         try { link.send(c, timeoutMs) } catch (e: ElmTimeout) { link.interrupt(); "" }
 
-    data class Summary(val init: InitInfo, val odo55A: Double?, val frames55A: Int, val ids: Int, val a6Supported: Boolean, val a6: PidRead?, val vin: PidRead)
+    data class Summary(val init: InitInfo, val odo55A: Double?, val frames55A: Int, val ids: Int, val a6Supported: Boolean, val a6: PidRead?, val vin: PidRead, val dashKm: Double? = null, val kmHits: List<Elm.KmHit> = emptyList())
 
     /**
-     * The whole sequence for one bike: init, listen 0x55A, discover IDs, then
-     * the read-only requests (supported PIDs, A6 if supported, VIN). Ends
-     * with one SUMMARY line in the log.
+     * The whole sequence for one bike: init, listen 0x55A, discover IDs,
+     * capture each ID, then the read-only requests (supported PIDs, A6 if
+     * supported, VIN). Ends with one SUMMARY line in the log.
      */
-    fun runAll(bike: String, listenMs: Long = 15_000, perBucketMs: Long = 2_000, onStep: (String) -> Unit = {}): Summary {
+    fun runAll(bike: String, listenMs: Long = 15_000, perBucketMs: Long = 2_000, perIdMs: Long = 2_500, dashKm: Double? = null, onStep: (String) -> Unit = {}): Summary {
         log("######## RUN ALL: $bike ########")
+        log("   dash odometer entered: " + (dashKm?.let { "%.1f km".format(it) } ?: "none"))
         onStep("Init"); val init = init()
         onStep("Listen 0x55A"); val l = listen55A(listenMs)
         onStep("Discover IDs"); val d = discoverIds(perBucketMs) { i, n -> onStep("Discover IDs $i/$n") }
+        onStep("Capture"); val cap = captureIds(d.ids.keys, perIdMs, dashKm) { i, n -> onStep("Capture $i/$n") }
         onStep("Supported PIDs"); val sup = supportedPids()
         val a6 = if (0xA6 in sup) { onStep("Read A6"); readPid(0xA6) } else null
         onStep("Read VIN"); val vin = readVin()
-        val s = Summary(init, l.lastKm, l.frames, d.ids.size, 0xA6 in sup, a6, vin)
+        val s = Summary(init, l.lastKm, l.frames, d.ids.size, 0xA6 in sup, a6, vin, dashKm, cap.hits)
         log("SUMMARY bike=$bike | adapter=${init.version} battery=${init.volts} | 0x55A=" +
             (l.lastKm?.let { "%.1f km (%d frames)".format(it, l.frames) } ?: "none") +
             " | A6=" + (a6?.text ?: "not supported") + " | VIN=" + (if (vin.ok) vin.text else "not available") +
-            " | ${d.ids.size} CAN IDs seen")
+            " | ${d.ids.size} CAN IDs seen" +
+            " | dash=" + (dashKm?.let { "%.1f km, %d candidate field(s)".format(it, cap.hits.size) } ?: "not entered"))
         return s
     }
 
@@ -260,6 +325,12 @@ class Probe(private val link: ElmLink, private val log: (String) -> Unit) {
         // the bytes raw and "0104" becomes a 1-byte service 04 (Clear DTCs).
         if (!c.replace(" ", "").uppercase().startsWith("AT")) cmd("ATCAF1")
         return cmd(c, 5000)
+    }
+
+    companion object {
+        /** Distinct payloads kept per ID for the km search, and shown per ID in the log. */
+        const val MAX_KEPT = 256
+        const val MAX_SHOWN = 32
     }
 
     /** Before disconnecting: put the adapter's protocol back to automatic if that's how we found it. */

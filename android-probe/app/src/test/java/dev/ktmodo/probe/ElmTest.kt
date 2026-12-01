@@ -93,4 +93,17 @@ class ElmTest {
             "", " ", "ZZ", "123",
         )) assertFalse("'$c' should be refused", Elm.checkManual(c).ok)
     }
+
+    @Test fun `km search finds big- and little-endian fields at each scale, within the dash rounding`() {
+        val p = mapOf(
+            0x310 to listOf(listOf(0xFF, 0xFF, 0x4A, 0x33, 0, 0, 0, 0)),         // 18995 km, BE
+            0x450 to listOf(listOf(0, 0xFE, 0xE5, 0x02, 0, 0, 0, 0)),           // 189950 x 0.1 km, LE
+            0x551 to listOf(listOf(0, 0, 0, 0, 0x01, 0x21, 0xD7, 0x38)),       // 18995000 m, BE
+        )
+        val hits = Elm.kmCandidates(18995.0, p)
+        assertTrue(hits.toString(), hits.any { it.id == 0x310 && it.start == 2 && it.width == 2 && it.bigEndian && it.unit == "1 km" })
+        assertTrue(hits.toString(), hits.any { it.id == 0x450 && it.start == 1 && it.width == 3 && !it.bigEndian && it.unit == "0.1 km" })
+        assertTrue(hits.toString(), hits.any { it.id == 0x551 && it.start == 4 && it.width == 4 && it.bigEndian && it.unit == "1 m" })
+        assertTrue(Elm.kmCandidates(20000.0, p).isEmpty())
+    }
 }

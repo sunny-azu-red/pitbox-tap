@@ -57,6 +57,8 @@ class MainActivity : Activity() {
     private var uiDirty = false
 
     @Volatile private var bikeTag = ""
+    /** The odometer the rider read off the dash, if typed in. */
+    @Volatile private var dashKm: Double? = null
 
     private val likely = Regex("vlink|vgate|obd|elm|v-link|icar|unnamed obd", RegexOption.IGNORE_CASE)
 
@@ -82,6 +84,11 @@ class MainActivity : Activity() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) { bikeTag = s?.toString()?.trim().orEmpty() }
+        })
+        findViewById<EditText>(R.id.dashKm).addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { dashKm = s?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it >= 0 } }
         })
         sim = findViewById(R.id.sim)
         scenario = findViewById(R.id.scenario)
@@ -116,9 +123,11 @@ class MainActivity : Activity() {
         actionButtons = listOf(
             button(R.id.btnAll, "Run all") { p ->
                 val tag = bikeTag
-                val s = p.runAll(tag) { step -> setStatus("Running: $step", "$tag · don't start the engine during Discover unless you want a running-engine capture") }
-                val odo = s.odo55A?.let { "%.1f km".format(it) } ?: s.a6?.takeIf { it.ok }?.text ?: "no odometer"
-                setStatus(odo, "VIN ${if (s.vin.ok) s.vin.text else "not available"} · ${s.ids} CAN IDs · Share log now")
+                val s = p.runAll(tag, dashKm = dashKm) { step -> setStatus("Running: $step", "$tag · leave the bike as it is until Run all ends") }
+                val odo = s.odo55A?.let { "%.1f km".format(it) } ?: s.a6?.takeIf { it.ok }?.text
+                    ?: if (s.kmHits.isNotEmpty()) "${s.kmHits.size} km candidate(s)" else "no odometer"
+                setStatus(odo, "VIN ${if (s.vin.ok) s.vin.text else "not available"} · ${s.ids} CAN IDs · " +
+                    (if (s.dashKm == null) "no dash km entered · " else "") + "Share log now")
             },
             button(R.id.btnInit, "Init") { p ->
                 val r = p.init()
@@ -134,6 +143,12 @@ class MainActivity : Activity() {
                 val d = p.discoverIds(2_000) { i, n -> setStatus("Discovering… $i/$n", "passive, ~32 s") }
                 setStatus("${d.ids.size} CAN IDs seen", (if (0x55A in d.ids) "0x55A present · " else "no 0x55A · ") +
                     "table in the log" + (if (d.bufferFull > 0) " · ${d.bufferFull}× BUFFER FULL" else ""))
+            },
+            button(R.id.btnCapture, "Capture") { p ->
+                val km = dashKm
+                val r = p.captureIds(dashKm = km) { i, n -> setStatus("Capturing… $i/$n", "passive, one ID at a time") }
+                setStatus(if (km == null) "${r.ids.size} IDs captured" else "${r.hits.size} km candidate(s)",
+                    (if (km == null) "enter the dash km to search the payloads · " else "") + "payloads in the log")
             },
             button(R.id.btnPids, "Supported PIDs") { p ->
                 val s = p.supportedPids()

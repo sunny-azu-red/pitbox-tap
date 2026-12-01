@@ -92,6 +92,26 @@ class ProbeSimTest {
         assertTrue(sim.executed.filter(::isBusRequest).all { it.startsWith("01") })
     }
 
+    @Test fun `multiplexed odometer - Capture finds the page Discover misses, passively`() = withSim(SimScenario.MUX_540) { p, sim, logs ->
+        p.init()
+        val r = p.captureIds(perIdMs = 400, dashKm = 5931.0) // runs Discover first
+        val c = r.ids.getValue(0x540)
+        assertTrue("pages: ${c.payloads.keys}", c.payloads.keys.map { it[0] }.toSet() == setOf(0, 1, 2, 3))
+        assertTrue("hits: ${r.hits}", r.hits.any { it.id == 0x540 && it.start == 1 && it.width == 3 && it.bigEndian && it.unit == "0.1 km" })
+        assertTrue(logs.any { it.startsWith("   candidate 540 bytes 1-3 big-endian, 0.1 km") })
+        // one filtered monitor per ID, and nothing but adapter commands
+        assertEquals(16 + r.ids.size, sim.executed.count { it == "ATMA" })
+        assertTrue(sim.executed.none(::isBusRequest))
+        assertTrue(sim.unsafe.isEmpty())
+    }
+
+    @Test fun `run all with the dash km reports the candidates in the summary`() = withSim(SimScenario.MUX_540) { p, _, logs ->
+        val s = p.runAll("1290-2024", listenMs = 300, perBucketMs = 150, perIdMs = 300, dashKm = 5931.0)
+        assertTrue(s.kmHits.any { it.id == 0x540 })
+        val summary = logs.last { it.startsWith("SUMMARY") }
+        assertTrue(summary, Regex("dash=5931.0 km, [1-9]\\d* candidate").containsMatchIn(summary))
+    }
+
     @Test fun `silent bus - nothing found, nothing crashes`() = withSim(SimScenario.SILENT_BUS) { p, _, _ ->
         val info = p.init()
         assertTrue(info.ok)

@@ -60,6 +60,24 @@ data class SimScenario(
             vinOnlyUds = true,
         )
 
+        /**
+         * Neither 0x55A nor PID A6 (what both bikes showed on 2026-11-30):
+         * the odometer is only in page 2 of a multiplexed 0x540 (byte 0 =
+         * page 0..3, bytes 1-3 = 0.1 km, big-endian), so Discover's
+         * first/last columns usually miss it and only Capture finds it.
+         */
+        val MUX_540 = SimScenario(
+            name = "odometer in multiplexed 0x540",
+            streams = bikeBus.filter { it.first != 0x540 } + Triple(0x540, 100L) { n: Long ->
+                val page = (n % 4).toInt()
+                if (page == 2) listOf(2, 0x00, 0xE7, 0xB6, 0, 0, 0, (n and 0xFF).toInt()) // 5931.8 km
+                else listOf(page, 0x11 * page, 0x22, 0x01, 0, 0, 0, (n and 0xFF).toInt())
+            },
+            supported = setOf(0x01, 0x0C, 0x0D, 0x20, 0x40, 0x60, 0x80),
+            pidData = mapOf(0x0D to listOf(0)),
+            vin = "VBKTEST1290S2024X",
+        )
+
         /** Ignition off / wrong pins: no traffic, no answers. */
         val SILENT_BUS = SimScenario(
             name = "silent bus (ignition off?)",
@@ -70,7 +88,7 @@ data class SimScenario(
             volts = "12.4V",
         )
 
-        val ALL = listOf(GEN2_390, A6_SUPPORTED, SILENT_BUS)
+        val ALL = listOf(GEN2_390, A6_SUPPORTED, MUX_540, SILENT_BUS)
     }
 }
 
