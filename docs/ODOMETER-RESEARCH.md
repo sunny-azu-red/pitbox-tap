@@ -2,6 +2,27 @@
 
 Research from 2026-11-29 on how the dongle can get the total distance on a 2021 KTM 390 Adventure. Nothing here is confirmed on that bike yet. **Before ordering boards, probe both bikes with `android-probe/`**, an Android app driving a Vgate iCar Pro BLE adapter. It runs the listen-first sequence below and shares a log for analysis.
 
+## Field results, run 1 (2026-11-30)
+
+Both bikes, Vgate iCar Pro BLE on the diagnostic port, ignition on, then the engine running. The logs stay on the owner's machine (`android-probe/logs/`, not committed: they hold the real VINs).
+
+| | 2021 390 Adventure | 2024 1290 Super Adventure S |
+|---|---|---|
+| Dash odometer | 27138 km | 18995 km |
+| 0x55A broadcast | **No** (two 15 s listens) | **No** |
+| PID A6 | **Not supported**: bitmap 0x80 is `00 08 00 00` (only 8D), so no A0 range | **Not supported**: bitmap 0x60 is `00 10 00 00`, so no 80 range |
+| PID 0D (speed) | Supported | Supported |
+| VIN | Mode 09 PID 02 from 0x7E8 | Mode 09 PID 02 from 0x7E8 |
+| OBD with the engine off | 0x7E8 silent (`0100` NO DATA); 0x7E9 answered `22F190` with NRC 0x22, conditions not correct | 0x7E8 answers |
+| IDs seen | 12 engine off, 17 running | 40 |
+
+- The 1290 shares 0x120, 0x121, 0x128, 0x129, 0x12A, 0x12D/E/F, 0x290, 0x450, 0x540, 0x541, 0x551, 0x5A0 and 0x5B0 with the 390, and adds 0x310, 0x3C0, 0x3D5, 0x5D0/1, 0x650, 0x6B9, 0x6F0 and others.
+- **Searched for the dash km:** every first and last payload of every ID, as any bit field 15–32 bits wide, both byte orders, scaled 1 km, 0.1 km, 10 m and 1 m. No match on either bike. So the odometer is either in a multiplexed frame or a page that Discover's first/last columns didn't catch, or it isn't broadcast on this bus at all.
+- 0x310 on the 1290 (`FF FF FF FF 78 91 00 00`, 10 Hz, constant) looked like a counter, but 0x7891 = 30865 doesn't match 18995 km.
+- 0x540 changes slowly on both bikes and may be multiplexed; it's the first thing to look at in run 2.
+
+**Run 2:** the probe's new Capture step logs every distinct payload per ID and searches them for the dash km. If that finds nothing, the next step is read-only UDS requests (service 22) to each ECU address, as in source 5 below.
+
 ## The bus at the diagnostic port
 
 | Item | Finding | Confidence |
