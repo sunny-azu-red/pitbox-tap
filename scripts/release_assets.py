@@ -8,6 +8,10 @@ fabrication/ (CI has already checked they match a fresh build), the whole
 fabrication/ folder as one zip, the probe APK and SHA256SUMS, and writes the
 release notes to <out-dir>/notes.md. Everything is named with the tag, so
 files from different releases can't be mixed up in a download folder.
+
+The notes end with the commits since the previous v* tag, so the run needs
+the whole history (CI checks out with fetch-depth: 0). GitHub's generated
+notes list pull requests only, and changes go straight to master.
 """
 import hashlib
 import os
@@ -32,6 +36,28 @@ def board_rev():
     return m.group(1)
 
 
+def git(*args):
+    return subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+
+
+def changes(tag, sha):
+    """The commits since the previous v* tag, up to HEAD (the tagged commit in CI)."""
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        sys.exit("release_assets: shallow clone; the notes need the whole history (fetch-depth: 0)")
+    prev = git("describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD^")
+    if prev.returncode != 0:
+        return ("## Changes\n\n"
+                f"The first tagged release: everything up to {sha} "
+                f"([history]({REPO_URL}/commits/{tag})).\n")
+    prev = prev.stdout.strip()
+    log = git("log", "--no-merges", "--reverse", "--format=- %s (%h)", f"{prev}..HEAD")
+    if log.returncode != 0:
+        sys.exit(f"release_assets: git log {prev}..HEAD failed: {log.stderr.strip()}")
+    lines = log.stdout.strip() or f"No commits since {prev}."
+    return (f"## Changes since {prev}\n\n{lines}\n\n"
+            f"Full diff: [{prev}...{tag}]({REPO_URL}/compare/{prev}...{tag})\n")
+
+
 def copy(src, dst):
     with open(src, "rb") as i, open(dst, "wb") as o:
         o.write(i.read())
@@ -48,6 +74,7 @@ def main():
     rev = board_rev()
     sha = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
                          capture_output=True, text=True, check=True).stdout.strip()
+    log = changes(tag, sha)
 
     # The three files JLC asks for, and the parts to check by eye.
     jlc = {
@@ -106,7 +133,8 @@ To order, follow [JLC-ORDER-CHECKLIST.md]({checklist}):
 {probe}
 
 `SHA256SUMS` lists the checksums of every file.
-"""
+
+{log}"""
     with open(os.path.join(out, "notes.md"), "w") as f:
         f.write(notes)
     print(f"board rev {rev}; {len(os.listdir(files))} files in {files}")

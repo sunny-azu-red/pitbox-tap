@@ -67,7 +67,8 @@ jobs:
   # A v* tag publishes a GitHub Release with the JLC files and the probe APK,
   # only after both jobs above pass for the tagged commit. The fabrication
   # files are the committed ones, which the pcb job has just checked against
-  # a fresh build. See README.md, "Releases".
+  # a fresh build. The notes (scripts/release_assets.py) list the commits
+  # since the last tag. See README.md, "Releases".
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
@@ -81,6 +82,9 @@ jobs:
       PROBE_KEYSTORE_BASE64: ${{ secrets.PROBE_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # History and tags, for the notes' commits since the last tag.
+          fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -116,4 +120,4 @@ jobs:
         run: |
           gh release create "$TAG" "$RUNNER_TEMP"/release/files/* \
             --verify-tag --title "Pitbox Tap $TAG" \
-            --notes-file "$RUNNER_TEMP/release/notes.md" --generate-notes
+            --notes-file "$RUNNER_TEMP/release/notes.md"

@@ -29,6 +29,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - The release job runs only after `pcb` and `android-probe` pass on the tagged commit.
   - It publishes the committed `fabrication/` files as they are (`scripts/release_assets.py`). It doesn't rebuild them: the `pcb` job has just checked that they match a fresh build, and a rebuild on another machine differs in last-digit float noise.
   - The release is created with `gh` and the job's own token, so no third-party release action is needed.
+  - The notes list the commits since the previous `v*` tag, with a compare link; the first release links to the history (added 2026-12-05, as in pitbox-app). GitHub's generated notes list pull requests only, and changes go straight to `master`, so v0.2.0's showed none of its eight commits, and would list only Dependabot's once one is merged. The release job checks out the whole history for it, and `release_assets.py` fails on a shallow clone rather than call it a first release.
 - **Probe app signing:** the release key is optional and comes only from CI secrets, read through environment variables in `build.gradle.kts`. Without it, the release gets a debug APK signed with a one-off CI key, and the release notes say it won't install over other copies.
   - A key in the repo was ruled out: anyone could then sign an update to the installed app.
   - Failing the release without a key was ruled out: the JLC files matter more than the APK.

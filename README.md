@@ -127,7 +127,7 @@ Each release holds these files, all named with the tag:
 - the probe APK
 - `SHA256SUMS`
 
-The fabrication files are the committed ones, which CI has just checked against a fresh build. The notes name the board revision (from the header of `index.circuit.tsx`) and the order steps. The version number belongs to the project, not the board: a release may change only the probe app.
+The fabrication files are the committed ones, which CI has just checked against a fresh build. The notes name the board revision (from the header of `index.circuit.tsx`) and the order steps, and list the commits since the previous tag with a compare link. The version number belongs to the project, not the board: a release may change only the probe app.
 
 **Probe app signing key.** Without a release key, the release's APK is a debug build signed with a one-off CI key. It won't install over any other copy, so you have to uninstall first, and the app's logs go with it. With a release key, each release installs over the previous one. To set the key up once:
 
