@@ -13,8 +13,10 @@ The project started as a PCB and grew into the whole chain:
 | **Hardware**: a 35 x 25 mm, 2-layer PCB with an ESP32-C3 and a CAN transceiver | repo root (`index.circuit.tsx`) | Rev 7 designed; not ordered yet |
 | **Enclosure**: a 3D-printed ASA case | [`enclosure/`](enclosure/) | Prototype; rev C in progress |
 | **Probe**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`probe/`](probe/) | Built; field testing next |
-| **Firmware** for the ESP32-C3 | `firmware/` (planned) | Not started |
-| **Companion**: an Android app that reads the dongle over BLE and posts to pitbox-app | planned | Not started |
+| **Firmware** for the ESP32-C3: reads the odometer and VIN and relays them over BLE | [`firmware/`](firmware/) | Not started |
+| **Companion**: an Android app that finds the dongles by itself, saves each bike once pitbox-app confirms its VIN and unit, and syncs the odometer to pitbox-app | [`companion/`](companion/) | Not started |
+
+What each part does, and how they hand over: [docs/ROADMAP.md](docs/ROADMAP.md#who-does-what), "Who does what".
 
 The odometer is only the first use. With an ESP32-C3 and a CAN transceiver, the same hardware can later carry other bike data over BLE without a hardware change.
 
@@ -62,6 +64,8 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
 | `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. The board size, J1 pad positions and part heights are hand-copied into its `DEFAULTS`, so moving J1 or the board edges needs a matching enclosure change. |
 | `probe/` | The probe, an Android app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
+| `firmware/` | The ESP32-C3 firmware. Not started; its README says what it will do. |
+| `companion/` | The companion, an Android app. Not started; its README says what it will do. |
 | `docs/` | Everything listed under Documentation. |
 | `AGENTS.md` | Rules for AI coding agents working on this repo. `CLAUDE.md` just imports it. |
 

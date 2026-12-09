@@ -7,7 +7,7 @@ What the board must do and the constraints it is held to. `scripts/verify-design
 A small dongle for a 2021 KTM 390 Adventure.
 - It connects by a soldered pigtail to the bike's 6-pin diagnostic connector.
 - It reads the odometer from the bike's CAN bus (500 kbit/s). The preferred source is a frame the dash broadcasts by itself; diagnostic requests are a fallback. See [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
-- It advertises the reading over BLE to the rider's phone (jacket pocket or tank bag).
+- It advertises the reading over BLE to the companion, the Android app on the rider's phone (jacket pocket or tank bag). What each part does: [ROADMAP.md](ROADMAP.md#who-does-what), "Who does what".
 - It lives under the seat in a 3D-printed ASA enclosure.
 - **It must never harm the bike.** No fault on this board may blow the bike's fuses, disturb its CAN bus or drain its battery. See "Bike safety" below.
 - The USB-C port is internal and used only for flashing and diagnostics on the bench, before the board goes into the enclosure.
