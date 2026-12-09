@@ -66,9 +66,11 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
   - **Save** asks pitbox-app to check the VIN and unit. Only a 200 saves the vehicle, which keeps the dongle ID, name, VIN and unit. A 404 puts "Not Found" on the VIN field; a 422 puts the error pitbox-app named on the unit field.
   - If a linked dongle later reports another VIN (moved to another bike), the companion holds its readings back and shows why.
 - **Sync** sends only the VIN, the unit and the odometer.
-  - It can be started by hand, and it also runs by itself in the background.
+  - It can be started by hand, and it also runs by itself in the background, as often as the sync frequency setting says.
   - It tries whenever the phone has mobile data or Wi-Fi and pitbox-app answers on `/healthz` (HTTP 200, `{"status":"ok",…}`).
-  - The server's address is a setting in the companion, not written in these docs: the repos are on GitHub, and the host is meant to stay unknown.
+- **Settings:**
+  - **pitbox-app's address.** It is never written in these docs: the repos are on GitHub, and the host is meant to stay unknown.
+  - **Sync frequency:** how often the automatic sync runs.
 - **History** per vehicle: each sync with its date and odometer.
   - A 204 is a success.
   - A 422 is a failure with the error pitbox-app named.
