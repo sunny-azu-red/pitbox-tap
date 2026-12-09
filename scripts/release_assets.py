@@ -128,7 +128,7 @@ To order, follow [JLC-ORDER-CHECKLIST.md]({checklist}):
 
 `{fab_zip}` holds the whole `fabrication/` folder: these files, the circuit JSON and the previews.
 
-## Probe app
+## Probe
 
 {probe}
 

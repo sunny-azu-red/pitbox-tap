@@ -1,6 +1,6 @@
 # Working on this repo
 
-Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its enclosure (JSCAD), an Android probe app, and later firmware and a phone app. See [README.md](README.md) for the layout.
+Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its enclosure (JSCAD), an Android app called the probe, and later firmware and a second Android app, the companion. See [README.md](README.md) for the layout.
 
 ## Rules
 
@@ -14,7 +14,7 @@ Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its 
 - The enclosure (`enclosure/model.mjs`) holds hand-copied board size, J1 pad positions and part heights from this design in its `DEFAULTS`. Moving J1 or the board edges needs a matching enclosure change.
 - When a new design decision is made, record it in docs/DECISIONS.md. Ideas for later go in docs/ROADMAP.md.
 - Commit finished, verified work without asking. Never push, and never create or push a tag: tags publish releases (README, "Releases"). The owner pushes.
-- CI (`.github/workflows/ci.yml`) runs `npm run check`, checks that `fabrication/` matches the design, and builds and tests the probe app. After a layout change, run `npm run fab` and commit `fabrication/`, or CI fails.
+- CI (`.github/workflows/ci.yml`) runs `npm run check`, checks that `fabrication/` matches the design, and builds and tests the probe. After a layout change, run `npm run fab` and commit `fabrication/`, or CI fails.
 - Never weaken or skip a check, a gate or the `fabrication/` freshness check to get CI green. Fabrication files go to JLCPCB as they are, so a failing gate is fixed in the design.
 - Third-party actions in CI are pinned to a commit with the tag in a comment (`uses: owner/action@<sha> # vX.Y.Z`); Dependabot proposes updates. Never pin to a bare tag.
 
@@ -27,7 +27,7 @@ Run these before committing. CI runs all of them again on every push.
 | PCB (`index.circuit.tsx`, `lib/`, `imports/`) | `npm run fab`, then commit `fabrication/` with it |
 | `scripts/verify-design*.mjs` | `npm run check` |
 | Enclosure | `node enclosure/build.mjs` |
-| Probe app | `cd probe && ./gradlew test assembleDebug` |
+| Probe | `cd probe && ./gradlew test assembleDebug` |
 | Release job or `scripts/release_assets.py` | `python3 scripts/release_assets.py v0.0.0-test <debug APK> debug <scratch dir>`, then read its `notes.md` |
 | Docs only | nothing |
 
@@ -46,6 +46,6 @@ Run these before committing. CI runs all of them again on every push.
   
   Never its code, templates, migrations, tests, CI or other docs. Its own session may be working there: run `git status` in it first and leave any file with uncommitted changes alone. Commit there separately, only the files you changed (`git commit -- <paths>`), in its commit format; never push or tag (a push to its `master` deploys to the real data). Tell the owner the commit.
 - Its agents may likewise change this repo's docs about pitbox-app: this section, ROADMAP.md phase 8, and the README and DECISIONS.md lines that mention pitbox-app, plus `.gitignore` and `.gitattributes`. Write down here what pitbox-app needs from this side, in ROADMAP.md, phase 8.
-- It runs on the owner's home server, reachable only over the VPN: no login and no JSON API yet. Its endpoint for the phone app is specified and built there.
+- It runs on the owner's home server, reachable only over the VPN: no login and no JSON API yet. Its endpoint for the companion is specified and built there.
 - Its own facts (odometer rules, units, VIN) are summed up in ROADMAP.md, phase 8. Check them against its code before relying on them, as they may have changed.
 - Keep the two repos' conventions alike (agent rules, commits, CI, releases). pitbox-app's AGENTS.md has the matching section about this repo.

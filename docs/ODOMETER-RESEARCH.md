@@ -55,7 +55,7 @@ If 0x55A is missing, log a short ride and look for a 3-byte value that rises abo
   3. Use A6 only if its bit is set, at a low rate.
 
 ### 4. Integrated speed (needs a starting value)
-- On the 390, the engine ECU supports **PID 0x31, distance since the fault codes were cleared** (km). It is a real distance counter, so odometer = PID 31 + a fixed offset, which changes only when a dealer clears the codes. A drop in PID 31 would show that, and the phone app would ask for a new dash reading. The 1290 doesn't support PID 31. The deep scan logs its value next to the dash km.
+- On the 390, the engine ECU supports **PID 0x31, distance since the fault codes were cleared** (km). It is a real distance counter, so odometer = PID 31 + a fixed offset, which changes only when a dealer clears the codes. A drop in PID 31 would show that, and the companion would ask for a new dash reading. The 1290 doesn't support PID 31. The deep scan logs its value next to the dash km.
 Add up distance from an odometer reading the rider enters once:
 - 0x12D (rear wheel) or 0x12E (smoothed), D1–D2 × 0.1 km/h. Gen-2 390 and 1390, stand-test only.
 - 0x12B, front D0–1 and rear D2–3 × 0.05627 km/h. 690 and 1290 only.

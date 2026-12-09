@@ -2,7 +2,7 @@
   "name": "pitbox-tap",
   "version": "1.0.0",
   "private": true,
-  "description": "Pitbox Tap: KTM CAN bus to BLE module (PCB, enclosure, probe app, firmware)",
+  "description": "Pitbox Tap: KTM CAN bus to BLE module (PCB, enclosure, probe, firmware, companion)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sunny-azu-red/pitbox-tap.git"

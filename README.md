@@ -3,7 +3,7 @@
 A small module that taps into a motorcycle's diagnostic CAN bus and makes the bike's data available over Bluetooth LE. Its first job is to keep each bike's odometer up to date in **[pitbox-app](https://github.com/sunny-azu-red/pitbox-app)**, the owner's self-hosted parts and service tracker.
 
 ```
-KTM CAN bus ──► pitbox-tap dongle (PCB + firmware) ──BLE──► phone app ──► pitbox-app (home server)
+KTM CAN bus ──► pitbox-tap dongle (PCB + firmware) ──BLE──► companion ──► pitbox-app (home server)
 ```
 
 The project started as a PCB and grew into the whole chain:
@@ -12,9 +12,9 @@ The project started as a PCB and grew into the whole chain:
 |---|---|---|
 | **Hardware**: a 35 x 25 mm, 2-layer PCB with an ESP32-C3 and a CAN transceiver | repo root (`index.circuit.tsx`) | Rev 7 designed; not ordered yet |
 | **Enclosure**: a 3D-printed ASA case | [`enclosure/`](enclosure/) | Prototype; rev C in progress |
-| **Probe app**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`probe/`](probe/) | Built; field testing next |
+| **Probe**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`probe/`](probe/) | Built; field testing next |
 | **Firmware** for the ESP32-C3 | `firmware/` (planned) | Not started |
-| **Phone app**: reads the dongle over BLE and posts to pitbox-app | planned | Not started |
+| **Companion**: an Android app that reads the dongle over BLE and posts to pitbox-app | planned | Not started |
 
 The odometer is only the first use. With an ESP32-C3 and a CAN transceiver, the same hardware can later carry other bike data over BLE without a hardware change.
 
@@ -25,26 +25,26 @@ Target bikes: a 2021 KTM 390 Adventure and a 2024 KTM 1290 Super Adventure S.
 The dongle lives permanently on a bike someone rides. Nothing in this project may blow the bike's fuses, disturb its CAN bus or drain its battery.
 - **Hardware:** the dongle has its own 1 A fuse ahead of everything else. The TCAN3414 transceiver has ±58 V bus-fault protection, and pull-ups hold it silent until the firmware is running.
 - **Firmware:** listens only by default. The hardware can still transmit on purpose; what may be sent is a firmware decision.
-- **Probe app:** listens first. It sends only standard read-only diagnostic queries, and its manual box refuses anything that could change the bike.
+- **Probe:** listens first. It sends only standard read-only diagnostic queries, and its manual box refuses anything that could change the bike.
 
 The full rules are in "Bike safety" in [docs/SPEC.md](docs/SPEC.md).
 
 ## Where things stand
 
 The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
-1. **Now:** run the probe app on both bikes and confirm the odometer can be read from the CAN bus.
+1. **Now:** run the probe on both bikes and confirm the odometer can be read from the CAN bus.
 2. **Go/stop gate:** if the odometer can't be read, the project stops before any boards are ordered.
-3. **Then:** finish and review the PCB, order it from JLCPCB with assembly, write the firmware, finish the enclosure, and build the phone app.
+3. **Then:** finish and review the PCB, order it from JLCPCB with assembly, write the firmware, finish the enclosure, and build the companion.
 
 ## Documentation
 
 - [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to pitbox-app, and the gate before ordering boards.
-- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe app on the bikes and what to send back.
+- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe on the bikes and what to send back.
 - [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM CAN frames and the diagnostic connector, and the firmware strategy.
 - [docs/SPEC.md](docs/SPEC.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
 - [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
-- [probe/README.md](probe/README.md): building and installing the probe app.
+- [probe/README.md](probe/README.md): building and installing the probe.
 
 ## Repo layout
 
@@ -61,7 +61,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
 | `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. The board size, J1 pad positions and part heights are hand-copied into its `DEFAULTS`, so moving J1 or the board edges needs a matching enclosure change. |
-| `probe/` | The probe app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
+| `probe/` | The probe, an Android app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
 | `docs/` | Everything listed under Documentation. |
 | `AGENTS.md` | Rules for AI coding agents working on this repo. `CLAUDE.md` just imports it. |
 
@@ -110,7 +110,7 @@ node scripts/verify-design.selftest.mjs
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `master`, every `v*` tag and every pull request:
 - **PCB gates:** `npm run check`, then `node scripts/check-fab-current.mjs`, which fails if `fabrication/` no longer matches a fresh build of the design. After a layout change, run `npm run fab` and commit `fabrication/` with it.
-- **Probe app:** `./gradlew test assembleDebug`. The debug APK is attached to the run for 14 days. It is signed with CI's own debug key, so uninstall a locally built copy before installing it (logs in the app's storage go with it).
+- **Probe:** `./gradlew test assembleDebug`. The debug APK is attached to the run for 14 days. It is signed with CI's own debug key, so uninstall a locally built copy before installing it (logs in the app's storage go with it).
 
 ### Releases
 
@@ -127,9 +127,9 @@ Each release holds these files, all named with the tag:
 - the probe APK
 - `SHA256SUMS`
 
-The fabrication files are the committed ones, which CI has just checked against a fresh build. The notes name the board revision (from the header of `index.circuit.tsx`) and the order steps, and list the commits since the previous tag with a compare link. The version number belongs to the project, not the board: a release may change only the probe app.
+The fabrication files are the committed ones, which CI has just checked against a fresh build. The notes name the board revision (from the header of `index.circuit.tsx`) and the order steps, and list the commits since the previous tag with a compare link. The version number belongs to the project, not the board: a release may change only the probe.
 
-**Probe app signing key.** Without a release key, the release's APK is a debug build signed with a one-off CI key. It won't install over any other copy, so you have to uninstall first, and the app's logs go with it. With a release key, each release installs over the previous one. To set the key up once:
+**Probe signing key.** Without a release key, the release's APK is a debug build signed with a one-off CI key. It won't install over any other copy, so you have to uninstall first, and the app's logs go with it. With a release key, each release installs over the previous one. To set the key up once:
 
 ```sh
 T=~/.local/android-toolchain
@@ -164,7 +164,7 @@ The key was made on 2026-11-30. Its certificate's SHA-256 is `a0f31bdf3c37afcd6a
 node enclosure/build.mjs     # writes the STLs to enclosure/stl/
 ```
 
-## Probe app
+## Probe
 
 See [probe/README.md](probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
 

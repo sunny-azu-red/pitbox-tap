@@ -1,6 +1,6 @@
 # Probing the bikes: field guide
 
-How to run the probe app on both bikes and bring back results that answer two questions:
+How to run the probe on both bikes and bring back results that answer two questions:
 - **Can the odometer be read from the CAN bus?** This one is critical.
 - **Can the VIN be read?** This one is optional; it lets each odometer reading be matched to its bike.
 

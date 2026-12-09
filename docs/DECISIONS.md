@@ -30,13 +30,13 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - It publishes the committed `fabrication/` files as they are (`scripts/release_assets.py`). It doesn't rebuild them: the `pcb` job has just checked that they match a fresh build, and a rebuild on another machine differs in last-digit float noise.
   - The release is created with `gh` and the job's own token, so no third-party release action is needed.
   - The notes list the commits since the previous `v*` tag, with a compare link; the first release links to the history (added 2026-12-05, as in pitbox-app). GitHub's generated notes list pull requests only, and changes go straight to `master`, so v0.2.0's showed none of its eight commits, and would list only Dependabot's once one is merged. The release job checks out the whole history for it, and `release_assets.py` fails on a shallow clone rather than call it a first release.
-- **Probe app signing:** the release key is optional and comes only from CI secrets, read through environment variables in `build.gradle.kts`. Without it, the release gets a debug APK signed with a one-off CI key, and the release notes say it won't install over other copies.
+- **Probe signing:** the release key is optional and comes only from CI secrets, read through environment variables in `build.gradle.kts`. Without it, the release gets a debug APK signed with a one-off CI key, and the release notes say it won't install over other copies.
   - A key in the repo was ruled out: anyone could then sign an update to the installed app.
   - Failing the release without a key was ruled out: the JLC files matter more than the APK.
 - **Kept on purpose:** the version number belongs to the project, not the board revision. The notes name the board revision, read from the header of `index.circuit.tsx`.
 
 ## In line with pitbox-app (2026-11-30)
-- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the phone app reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
+- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the companion reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
 - **A reading is a VIN, a whole odometer number and its unit, and nobody converts it** (owner, 2026-12-09). The firmware sends the odometer in the unit it finds it in on the bike. pitbox-app accepts it only when the VIN finds a vehicle whose unit matches, and saves the number as it is. It replaces "the Tap sends whole km and the endpoint converts for a vehicle in mi": a converted, rounded reading could drift from the dash, and a mismatched unit is a sign of a wrong decode or a wrong vehicle, so it is refused rather than guessed at.
 - **Each repo's agents may edit the other's docs about the link, and nothing else there** (relaxed the same day; it was "never edit pitbox-app from here"). The owner had to relay every change between the two sessions by hand.
   - **From here, in pitbox-app:** its AGENTS.md section "Pitbox Tap, the sister project", its roadmap entry "Odometer readings from Pitbox Tap", its README's Related section, `.gitignore` and `.gitattributes`.
@@ -51,7 +51,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - Actions pinned to commit SHAs with the tag in a comment, and `.github/dependabot.yml` with monthly grouped updates. A moving tag can change what CI runs without a commit here.
   - CI cancels an older run only on a pull request. A run on `master` always finishes.
   - AGENTS.md: "Checks the change needs" table, the commit subject format (type prefix, plain words, why in the body), and "never weaken a check to get CI green".
-- **Dependabot leaves npm out on purpose.** A tscircuit update changes the autorouted layout, so it is a board revision: update by hand, run `npm run fab`, review the board, commit `fabrication/`. Gradle (probe app) and GitHub Actions are covered.
+- **Dependabot leaves npm out on purpose.** A tscircuit update changes the autorouted layout, so it is a board revision: update by hand, run `npm run fab`, review the board, commit `fabrication/`. Gradle (probe) and GitHub Actions are covered.
 
 ## Repo setup for GitHub (2026-11-30)
 - **Agent instructions:** live in `AGENTS.md`, which any coding agent reads. `CLAUDE.md` is a one-line `@AGENTS.md` import so Claude Code loads the same rules. Edit `AGENTS.md`, not `CLAUDE.md`.
@@ -73,11 +73,12 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
   - The probe APK is `pitbox-tap-probe-debug.apk`.
   - Earlier names, `pcb-ble-odo`, `ktm-ble-odo` and `ktm-obd-probe`, are retired.
 - **Why:**
-  - The project grew from a PCB into a whole chain: PCB, enclosure, probe app, firmware and phone app.
+  - The project grew from a PCB into a whole chain: PCB, enclosure, probe, firmware and companion.
   - The odometer is only its first use, so the name doesn't mention it.
   - It sits next to the owner's self-hosted app, pitbox-app.
   - "Tap" means tapping into the bike's bus. It doesn't make the hardware read-only: CAN transmit stays possible in hardware, and firmware restricts it (see Rev 7).
-- **Kept on purpose:** the probe app's Android ID stays `dev.ktmodo.probe`, so installed copies update in place. The real phone app will get its own ID.
+- **The two Android apps are the probe and the companion** (owner, 2026-12-09), named like their folders, `probe/` and `companion/`. The probe is the research app that reads the bike through a Vgate adapter; the companion is the app that saves vehicles from the dongle and syncs their odometers to pitbox-app. The repo's top level is one folder per part: `probe/` (it was `android-probe/`), `companion/`, `firmware/`, `enclosure/`, `fabrication/`.
+- **Kept on purpose:** the probe's Android ID stays `dev.ktmodo.probe`, so installed copies update in place. The real companion will get its own ID.
 
 ## Rev 7 (2026-11-29): bike-safe 12 V and CAN interface
 
