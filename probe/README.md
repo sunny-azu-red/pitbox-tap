@@ -77,7 +77,7 @@ The phone and the PC must be on the same WiFi. If WSL can't reach the phone (NAT
 Download `pitbox-tap-probe-<tag>.apk` from the release and open it on the phone, as in option C. A release APK won't install over a copy you built yourself (it has a different signing key), so share the logs you want to keep, then uninstall that copy first. A `-debug.apk` from a release won't install over any other copy. See "Releases" in the [main README](../README.md).
 
 **Option C: copy the file**
-1. From Windows Explorer, open `\\wsl$\<distro>\<path to repo>\android-probe\app\build\outputs\apk\debug\`.
+1. From Windows Explorer, open `\\wsl$\<distro>\<path to repo>\probe\app\build\outputs\apk\debug\`.
 2. Copy `pitbox-tap-probe-debug.apk` to the phone (USB or Drive).
 3. Open it on the phone and allow "install unknown apps" for the Files app.
 

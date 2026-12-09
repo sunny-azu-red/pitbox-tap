@@ -20,7 +20,7 @@ fabrication/.tsci-gerbers.zip
 
 # Logs. Probe logs hold the bikes' real VINs: they stay on the owner's machine.
 *.log
-android-probe/logs/
+probe/logs/
 npm-debug.log*
 
 # Editors and OS

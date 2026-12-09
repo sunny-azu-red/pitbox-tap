@@ -7,7 +7,7 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
 | # | Phase | Status | Gate to move on |
 |---|---|---|---|
 | 0 | PCB design rev 7 (bike-safe 12 V and CAN interface) | Done, committed | — |
-| 0b | Probe app (`android-probe/`) | Built. Independent review done; findings fixed. | — |
+| 0b | Probe app (`probe/`) | Built. Independent review done; findings fixed. | — |
 | 1 | **Field probe** of the 2021 390 Adventure and the 2024 1290 Super Adventure S, using [PROBE-GUIDE.md](PROBE-GUIDE.md) | Done 2026-11-30. Results in [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md), "Field results". | Logs from both bikes, with the dash km noted |
 | 2 | **Analyse and iterate.** Decode the logs, improve the probe if needed, run again. | **In progress.** No odometer found in run 1. The probe now has a one-trip Deep scan (long passive capture plus a read-only diagnostic scan), a Key cycle and a Wheel watch. Next: run 2 on both bikes. | **Go:** the odometer is readable on the bike(s) the dongle is for. The VIN is optional. **Stop:** if the odometer can't be read, end the project before ordering parts. |
 | 3 | Record the findings in [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md): IDs, scaling, rates, request/response, VIN source | — | Findings written up |

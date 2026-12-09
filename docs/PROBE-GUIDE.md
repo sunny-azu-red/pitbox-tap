@@ -4,7 +4,7 @@ How to run the probe app on both bikes and bring back results that answer two qu
 - **Can the odometer be read from the CAN bus?** This one is critical.
 - **Can the VIN be read?** This one is optional; it lets each odometer reading be matched to its bike.
 
-App details: [../android-probe/README.md](../android-probe/README.md). Background: [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
+App details: [../probe/README.md](../probe/README.md). Background: [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
 
 ## What you need
 - Pixel with the app installed. See "Install on the phone" in the app README.
@@ -57,7 +57,7 @@ About 50 minutes per bike, most of it waiting with the engine idling. Each bike 
 
 ## What to send back
 For each bike:
-1. The log file, `probe-390-2021-….txt` or `probe-1290-2024-….txt`. Put it in `android-probe/logs/`, which git ignores because it holds the real VIN.
+1. The log file, `probe-390-2021-….txt` or `probe-1290-2024-….txt`. Put it in `probe/logs/`, which git ignores because it holds the real VIN.
 2. The dash photos from steps 1 and 6.
 3. Whether the ABS warning came on in step 6, and whether "Connection lost" appeared in step 7.
 4. Anything odd you saw: warning lights, errors on screen, the app freezing.

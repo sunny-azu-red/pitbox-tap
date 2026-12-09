@@ -1,10 +1,10 @@
 # Reading the odometer: research notes
 
-Research from 2026-11-29 on how the dongle can get the total distance on a 2021 KTM 390 Adventure. Nothing here is confirmed on that bike yet. **Before ordering boards, probe both bikes with `android-probe/`**, an Android app driving a Vgate iCar Pro BLE adapter. It runs the listen-first sequence below and shares a log for analysis.
+Research from 2026-11-29 on how the dongle can get the total distance on a 2021 KTM 390 Adventure. Nothing here is confirmed on that bike yet. **Before ordering boards, probe both bikes with `probe/`**, an Android app driving a Vgate iCar Pro BLE adapter. It runs the listen-first sequence below and shares a log for analysis.
 
 ## Field results, run 1 (2026-11-30)
 
-Both bikes, Vgate iCar Pro BLE on the diagnostic port, ignition on, then the engine running. The logs stay on the owner's machine (`android-probe/logs/`, not committed: they hold the real VINs).
+Both bikes, Vgate iCar Pro BLE on the diagnostic port, ignition on, then the engine running. The logs stay on the owner's machine (`probe/logs/`, not committed: they hold the real VINs).
 
 | | 2021 390 Adventure | 2024 1290 Super Adventure S |
 |---|---|---|

@@ -27,7 +27,7 @@ Run these before committing. CI runs all of them again on every push.
 | PCB (`index.circuit.tsx`, `lib/`, `imports/`) | `npm run fab`, then commit `fabrication/` with it |
 | `scripts/verify-design*.mjs` | `npm run check` |
 | Enclosure | `node enclosure/build.mjs` |
-| Probe app | `cd android-probe && ./gradlew test assembleDebug` |
+| Probe app | `cd probe && ./gradlew test assembleDebug` |
 | Release job or `scripts/release_assets.py` | `python3 scripts/release_assets.py v0.0.0-test <debug APK> debug <scratch dir>`, then read its `notes.md` |
 | Docs only | nothing |
 

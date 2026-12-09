@@ -26,7 +26,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 - **Decision:** a pushed `v*` tag publishes a GitHub Release with the JLC files (named with the tag), the whole `fabrication/` folder as a zip, the probe APK and `SHA256SUMS`. This is the same `v*` scheme as pitbox-app.
 - **Why:** each board order has to be traceable to one fixed set of files and one commit. A downloaded `pitbox-tap-gerbers.zip` can't be told from the next revision's, but `pitbox-tap-v0.1.0-gerbers.zip` can.
 - **How:**
-  - The release job runs only after `pcb` and `android-probe` pass on the tagged commit.
+  - The release job runs only after `pcb` and `probe` pass on the tagged commit.
   - It publishes the committed `fabrication/` files as they are (`scripts/release_assets.py`). It doesn't rebuild them: the `pcb` job has just checked that they match a fresh build, and a rebuild on another machine differs in last-digit float noise.
   - The release is created with `gh` and the job's own token, so no third-party release action is needed.
   - The notes list the commits since the previous `v*` tag, with a compare link; the first release links to the history (added 2026-12-05, as in pitbox-app). GitHub's generated notes list pull requests only, and changes go straight to `master`, so v0.2.0's showed none of its eight commits, and would list only Dependabot's once one is merged. The release job checks out the whole history for it, and `release_assets.py` fails on a shallow clone rather than call it a first release.

@@ -20,7 +20,7 @@ updates:
 
   # The probe app's Gradle plugins and libraries.
   - package-ecosystem: gradle
-    directory: /android-probe
+    directory: /probe
     schedule:
       interval: monthly
     groups:

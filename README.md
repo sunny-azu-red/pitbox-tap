@@ -12,7 +12,7 @@ The project started as a PCB and grew into the whole chain:
 |---|---|---|
 | **Hardware**: a 35 x 25 mm, 2-layer PCB with an ESP32-C3 and a CAN transceiver | repo root (`index.circuit.tsx`) | Rev 7 designed; not ordered yet |
 | **Enclosure**: a 3D-printed ASA case | [`enclosure/`](enclosure/) | Prototype; rev C in progress |
-| **Probe app**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`android-probe/`](android-probe/) | Built; field testing next |
+| **Probe app**: an Android app that reads the bike through an off-the-shelf Vgate iCar Pro BLE adapter, to prove the data can be read before any boards are ordered | [`probe/`](probe/) | Built; field testing next |
 | **Firmware** for the ESP32-C3 | `firmware/` (planned) | Not started |
 | **Phone app**: reads the dongle over BLE and posts to pitbox-app | planned | Not started |
 
@@ -44,7 +44,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 - [docs/SPEC.md](docs/SPEC.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
 - [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
-- [android-probe/README.md](android-probe/README.md): building and installing the probe app.
+- [probe/README.md](probe/README.md): building and installing the probe app.
 
 ## Repo layout
 
@@ -61,7 +61,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 | `scripts/jlc-rotation-ack.txt` | Parts whose JLC rotation can't be verified automatically. They must be checked in the order preview. |
 | `fabrication/` | Release outputs: Gerber zip, BOM, CPL, circuit JSON, previews and the rotation-check list. |
 | `enclosure/` | 3D-printed ASA enclosure (JSCAD). `node enclosure/build.mjs` writes the STLs. The board size, J1 pad positions and part heights are hand-copied into its `DEFAULTS`, so moving J1 or the board edges needs a matching enclosure change. |
-| `android-probe/` | The probe app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
+| `probe/` | The probe app (Kotlin). It drives a Vgate iCar Pro BLE (ELM327) adapter through a 6-pin to OBD-16 cable. It includes a simulated adapter for dry runs at home. |
 | `docs/` | Everything listed under Documentation. |
 | `AGENTS.md` | Rules for AI coding agents working on this repo. `CLAUDE.md` just imports it. |
 
@@ -166,7 +166,7 @@ node enclosure/build.mjs     # writes the STLs to enclosure/stl/
 
 ## Probe app
 
-See [android-probe/README.md](android-probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
+See [probe/README.md](probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
 
 ## Related
 

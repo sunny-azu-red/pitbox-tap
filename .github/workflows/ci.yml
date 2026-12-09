@@ -43,13 +43,13 @@ jobs:
           path: dist/index/circuit.json
           retention-days: 14
 
-  android-probe:
-    name: Probe app
+  probe:
+    name: Probe
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: android-probe
+        working-directory: probe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitbox-tap-probe-debug
-          path: android-probe/app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
+          path: probe/app/build/outputs/apk/debug/pitbox-tap-probe-debug.apk
           retention-days: 14
 
   # A v* tag publishes a GitHub Release with the JLC files and the probe APK,
@@ -72,7 +72,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [pcb, android-probe]
+    needs: [pcb, probe]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -93,7 +93,7 @@ jobs:
       # Signed with the release key when its secrets are set, so releases
       # install over each other; otherwise a debug build, and the notes say so.
       - name: Build the probe APK
-        working-directory: android-probe
+        working-directory: probe
         env:
           PROBE_KEYSTORE_PASSWORD: ${{ secrets.PROBE_KEYSTORE_PASSWORD }}
           PROBE_KEY_ALIAS: ${{ secrets.PROBE_KEY_ALIAS }}

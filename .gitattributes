@@ -3,7 +3,7 @@
 
 # Scripts that must keep their line endings on every OS
 *.sh text eol=lf
-android-probe/gradlew text eol=lf
+probe/gradlew text eol=lf
 *.bat text eol=crlf
 
 # Fabrication outputs are byte-exact tool output (the JLC CSVs are CRLF): never convert them
