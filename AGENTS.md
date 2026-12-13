@@ -18,6 +18,14 @@ Pitbox Tap is a CAN-to-BLE dongle for KTM motorcycles: the PCB (tscircuit), its 
 - Never weaken or skip a check, a gate or the `fabrication/` freshness check to get CI green. Fabrication files go to JLCPCB as they are, so a failing gate is fixed in the design.
 - Third-party actions in CI are pinned to a commit with the tag in a comment (`uses: owner/action@<sha> # vX.Y.Z`); Dependabot proposes updates. Never pin to a bare tag.
 
+## Working here
+
+- **What lasts goes in the repo.** Write a preference, decision or correction that should last into this file, a folder's AGENTS.md or a doc, in the commit with the work. Never keep it only in an agent's private memory: other machines, checkouts and agents never see that.
+- **Pushing:** the owner pushes from their IDE over HTTPS. This shell has no GitHub credentials, on purpose: never set up or suggest SSH keys, tokens, credential helpers or `gh`. Once work is committed, give the push command.
+- **Read big files in slices.** `grep -n` first, then read only the lines you need: `index.circuit.tsx` (positions are in the `P` table at the top), `scripts/verify-design.mjs`, the generated `imports/*.tsx`, anything in `fabrication/` and `node_modules` type files. Never `cat` several files into one output. Whole files dumped into the output were about 18% of what agents sent here, and each one is sent again with every later turn of the session.
+- **Look as little as answers the question.** `verify-design.mjs` and the tsci checks measure the board as text; read their output before an image. Look at a render only when the question needs eyes. Send a loop of more than a couple of renders (tuning, comparing options) to a subagent that reports in words.
+- **A folder's own rules** go in that folder's AGENTS.md, with a CLAUDE.md beside it holding only `@AGENTS.md`, so they load only when work reaches that folder. Do this when firmware/ or companion/ gets rules of its own. Rules for the PCB stay here: it lives at the repo root.
+
 ## Checks the change needs
 
 Run these before committing. CI runs all of them again on every push.

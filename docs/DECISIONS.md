@@ -2,6 +2,13 @@
 
 Non-obvious choices for the Pitbox Tap board and why they were made. Newest first. Each entry says what was decided, why, and what not to undo without re-checking.
 
+## Agent context (2026-12-13)
+Measured from the agent sessions on this repo, as pitbox-app did the same day.
+- **`.claude/settings.json` is committed** (this replaces "`.claude/` stays gitignored" below). It turns off what this project never uses: the claude.ai connectors and the engineering, productivity and modern-web-guidance plugins. Every request carried them, about 8k tokens of a 46k first request. The Artifacts tool stays. The companion is Android, not web, so modern-web-guidance doesn't help it; turn it back on here if a web UI is ever added. The tscircuit skill, worktrees and `settings.local.json` stay local.
+- **AGENTS.md stays in one piece.** Claude Code reads a folder's own AGENTS.md only when files in that folder are read. The PCB lives at the repo root and its rules apply to `fabrication/`, CI and the enclosure too, so nothing in it is local to one folder. When firmware/ or companion/ gets rules of its own, they go in that folder's AGENTS.md, with a CLAUDE.md beside it that only imports it.
+- **What agents learn goes in the repo, never only in an agent's memory** (AGENTS.md, "Working here"). One machine's memory held nothing the docs lacked, apart from the push rule.
+- **Images are not the cost here:** about 1% of what agents sent, against about 18% for whole files dumped into the output. The rules in "Working here" are about reading in slices; no screenshot helper is needed.
+
 ## Probe run 2: read-only diagnostic scan (2026-12-02)
 - **Decision:** the probe gets a **Deep scan** that finds every module answering diagnostics and sweeps its DIDs, besides the long passive capture. It was the "last resort" until now. The manual box may also address 0x700–0x7FF (it was 7DF/7E0–7E7).
 - **Why:**
@@ -61,7 +68,7 @@ Non-obvious choices for the Pitbox Tap board and why they were made. Newest firs
 
 ## Repo setup for GitHub (2026-11-30)
 - **Agent instructions:** live in `AGENTS.md`, which any coding agent reads. `CLAUDE.md` is a one-line `@AGENTS.md` import so Claude Code loads the same rules. Edit `AGENTS.md`, not `CLAUDE.md`.
-- **tscircuit skill:** `.claude/` stays gitignored, so the tscircuit skill isn't committed. Each machine installs it with `npx skills add tscircuit/skill`.
+- **tscircuit skill:** `.claude/` stays gitignored (except `.claude/settings.json` since 2026-12-13), so the tscircuit skill isn't committed. Each machine installs it with `npx skills add tscircuit/skill`.
 - **Line endings:** `.gitattributes` keeps `gradlew` and `*.sh` LF and `*.bat` CRLF. It marks `fabrication/**` as `-text`, so Git never rewrites the byte-exact JLC files (their CSVs are CRLF).
 - **npm:** `package.json` is `"private": true`, so the repo can't be published to npm by accident.
 - **`npm run check`:** runs the README gates in order, building before the checks that read `dist/`. It used to skip the build, which only worked when an old `dist/` existed.
