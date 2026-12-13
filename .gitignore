@@ -9,8 +9,10 @@ checks/
 # temporary file written by scripts/export-fab.sh
 fabrication/.tsci-gerbers.zip
 
-# Local agent setup. The tscircuit skill is installed per machine (see AGENTS.md).
-.claude/
+# Local agent setup: the tscircuit skill (installed per machine, see AGENTS.md),
+# worktrees and settings.local.json. The shared .claude/settings.json is committed.
+.claude/*
+!.claude/settings.json
 
 # Secrets and local config
 .env

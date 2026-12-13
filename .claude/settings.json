@@ -1,0 +1,8 @@
+{
+  "enabledPlugins": {
+    "engineering@synced": false,
+    "productivity@synced": false,
+    "modern-web-guidance@googlechrome": false
+  },
+  "disableClaudeAiConnectors": true
+}
