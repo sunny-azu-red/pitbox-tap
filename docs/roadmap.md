@@ -82,7 +82,7 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
     - **204 No Content:** they match and the odometer was saved.
     - **404 Not Found:** no vehicle has this VIN, and only that.
     - **422 Unprocessable Content:** the VIN is found but the unit isn't the vehicle's, or `SetOdometer` refuses the odometer. The response names the error.
-  - **No token and no login, for now.** pitbox-app is a server-rendered Go app on the owner's home server, plain HTTP, reachable only over the VPN, and the companion reaches it there. Obscurity behind the VPN is enough for now (the owner's call, 2026-12-09).
+  - **No token and no login, for now.** pitbox-app is a server-rendered Go app on the owner's home server, plain HTTP, reached on the home network or over the VPN, never directly from the internet, and the companion reaches it there. Obscurity behind the VPN is enough for now (the owner's call, 2026-12-09).
   - **VIN rules** (checked 2026-11-30). A VIN entered in pitbox-app is 17 letters and digits without I, O or Q, saved upper case without spaces. No two vehicles (archived ones too) share it, so a VIN finds exactly one vehicle or none. It is optional there, but a vehicle needs one to sync.
   - **Units.** Each vehicle is km or mi, chosen on its form. The owner sets it to the unit the dongle reads, which is the number the companion shows; how the dash displays it doesn't matter. Nothing converts a reading.
   - **`SetOdometer`'s rules apply.** A reading below the purchase reading or the highest logged service is refused (a 422). An unchanged one changes nothing. It leaves the vehicle's version alone, so an edit form open at the time still saves.

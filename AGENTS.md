@@ -54,6 +54,6 @@ Run these before committing. CI runs all of them again on every push.
   
   Never its code, templates, migrations, tests, CI or other docs. Its own session may be working there: run `git status` in it first and leave any file with uncommitted changes alone. Commit there separately, only the files you changed (`git commit -- <paths>`), in its commit format; never push or tag (a push to its `master` deploys to the real data). Tell the owner the commit.
 - Its agents may likewise change this repo's docs about pitbox-app: this section, roadmap.md phase 8, and the README and decisions.md lines that mention pitbox-app, plus `.gitignore` and `.gitattributes`. Write down here what pitbox-app needs from this side, in roadmap.md, phase 8.
-- It runs on the owner's home server, reachable only over the VPN: no login and no JSON API yet. Its endpoint for the companion is specified and built there.
+- It runs on the owner's home server, reached on the home network or over the VPN, never directly from the internet: no login and no JSON API yet. Its endpoint for the companion is specified and built there.
 - Its own facts (odometer rules, units, VIN) are summed up in roadmap.md, phase 8. Check them against its code before relying on them, as they may have changed.
 - Keep the two repos' conventions alike (agent rules, commits, CI, releases). pitbox-app's AGENTS.md has the matching section about this repo.
