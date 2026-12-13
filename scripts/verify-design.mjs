@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Design-intent checks on the built circuit JSON (dist/index/circuit.json).
- * Requirements behind each check: docs/SPEC.md. Negative tests:
+ * Requirements behind each check: docs/spec.md. Negative tests:
  * scripts/verify-design.selftest.mjs.
  *
  *  1. ESP32-C3 antenna: the module's PCB-antenna section overhangs the right

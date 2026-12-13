@@ -1,13 +1,13 @@
 # Pitbox Tap: board specification
 
-What the board must do and the constraints it is held to. `scripts/verify-design.mjs` checks every item marked **[checked]** on each build. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+What the board must do and the constraints it is held to. `scripts/verify-design.mjs` checks every item marked **[checked]** on each build. The reasons behind each choice are in [decisions.md](decisions.md).
 
 ## Purpose
 
 A small dongle for a 2021 KTM 390 Adventure.
 - It connects by a soldered pigtail to the bike's 6-pin diagnostic connector.
-- It reads the odometer from the bike's CAN bus (500 kbit/s). The preferred source is a frame the dash broadcasts by itself; diagnostic requests are a fallback. See [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
-- It advertises the reading over BLE to the companion, the Android app on the rider's phone (jacket pocket or tank bag). What each part does: [ROADMAP.md](ROADMAP.md#who-does-what), "Who does what".
+- It reads the odometer from the bike's CAN bus (500 kbit/s). The preferred source is a frame the dash broadcasts by itself; diagnostic requests are a fallback. See [odometer-research.md](odometer-research.md).
+- It advertises the reading over BLE to the companion, the Android app on the rider's phone (jacket pocket or tank bag). What each part does: [roadmap.md](roadmap.md#who-does-what), "Who does what".
 - It lives under the seat in a 3D-printed ASA enclosure.
 - **It must never harm the bike.** No fault on this board may blow the bike's fuses, disturb its CAN bus or drain its battery. See "Bike safety" below.
 - The USB-C port is internal and used only for flashing and diagnostics on the bench, before the board goes into the enclosure.
@@ -58,7 +58,7 @@ USB-only headroom: with VIN_P = 4.75 V - 0.45 V (D5 drop) = 4.30 V, D_MAX = 96 %
 - The minimum VIN to hold 3.45 V is (3.45 + 0.4 + 0.0875) / 0.96 - 0.4 + 0.175 = **3.88 V**, below the 4.0 V UVLO.
 - So the buck regulates whenever it runs.
 
-Known limit: L1 (MSS6132T-223MLC) saturates at 1.22 A. The LV2843 current limit is 1.5 A, and TI suggests a part rated about 1.6 A. Normal load is about 0.15 A, so this only matters for an output short or overload. No JLC-stocked shielded 22 uH part of 6.3 mm or less reaches 1.5 A; see DECISIONS.md.
+Known limit: L1 (MSS6132T-223MLC) saturates at 1.22 A. The LV2843 current limit is 1.5 A, and TI suggests a part rated about 1.6 A. Normal load is about 0.15 A, so this only matters for an output short or overload. No JLC-stocked shielded 22 uH part of 6.3 mm or less reaches 1.5 A; see decisions.md.
 
 ### MCU and CAN **[checked]**
 
@@ -92,7 +92,7 @@ Transmitting on CAN is deliberately still possible in hardware, because reading 
 ## Firmware requirements
 
 The hardware makes the bus-safe state the default. Firmware must keep it that way:
-1. Configure TWAI in **listen-only** mode by default, which sends no ACKs and no error frames. Use normal mode only for an explicit, rate-limited request, and only after listening has failed. See [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
+1. Configure TWAI in **listen-only** mode by default, which sends no ACKs and no error frames. Use normal mode only for an explicit, rate-limited request, and only after listening has failed. See [odometer-research.md](odometer-research.md).
 2. Drive IO6 (STB) low only while the bike is awake and the transceiver is needed. Let it float high, which means standby, at every other time.
 3. **Low-battery cutoff:** if V12 (IO0 × 11) stays below about 12.0 V with the engine off, stop BLE and deep-sleep. Wake on a timer to re-check, or on CAN activity: in standby, RXD (IO5, an RTC GPIO) signals the bus wake-up pattern.
 4. **Bus silence:** when the bus has been quiet for a few seconds (bike off), deep-sleep.
@@ -113,7 +113,7 @@ The hardware makes the bus-safe state the default. Firmware must keep it that wa
 ## Fabrication
 
 - JLCPCB standard 2-layer with assembly; Basic parts preferred.
-- Parts whose CPL rotation tscircuit can't verify are listed in `scripts/jlc-rotation-ack.txt`, and must be checked in JLC's order preview. See [JLC-ORDER-CHECKLIST.md](JLC-ORDER-CHECKLIST.md).
+- Parts whose CPL rotation tscircuit can't verify are listed in `scripts/jlc-rotation-ack.txt`, and must be checked in JLC's order preview. See [jlc-order-checklist.md](jlc-order-checklist.md).
 
 ### BOM
 

@@ -7,6 +7,7 @@ Measured from the agent sessions on this repo, as pitbox-app did the same day.
 - **`.claude/settings.json` is committed** (this replaces "`.claude/` stays gitignored" below). It turns off what this project never uses: the claude.ai connectors and the engineering, productivity and modern-web-guidance plugins. Every request carried them, about 8k tokens of a 46k first request. The Artifacts tool stays. The companion is Android, not web, so modern-web-guidance doesn't help it; turn it back on here if a web UI is ever added. The tscircuit skill, worktrees and `settings.local.json` stay local.
 - **AGENTS.md stays in one piece.** Claude Code reads a folder's own AGENTS.md only when files in that folder are read. The PCB lives at the repo root and its rules apply to `fabrication/`, CI and the enclosure too, so nothing in it is local to one folder. When firmware/ or companion/ gets rules of its own, they go in that folder's AGENTS.md, with a CLAUDE.md beside it that only imports it.
 - **What agents learn goes in the repo, never only in an agent's memory** (AGENTS.md, "Working here"). One machine's memory held nothing the docs lacked, apart from the push rule.
+- **docs/ file names are lowercase** (`spec.md`, `decisions.md`, `roadmap.md`, …), as in pitbox-app. They were capitals out of habit. Capitals are kept for the files tools look for by name: README.md, LICENSE, AGENTS.md and CLAUDE.md. Old releases' notes link to the checklist at their own tag, so they keep working.
 - **Images are not the cost here:** about 1% of what agents sent, against about 18% for whole files dumped into the output. The rules in "Working here" are about reading in slices; no screenshot helper is needed.
 
 ## Probe run 2: read-only diagnostic scan (2026-12-02)
@@ -43,17 +44,17 @@ Measured from the agent sessions on this repo, as pitbox-app did the same day.
 - **Kept on purpose:** the version number belongs to the project, not the board revision. The notes name the board revision, read from the header of `index.circuit.tsx`.
 
 ## In line with pitbox-app (2026-11-30)
-- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the companion reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; ROADMAP.md, phase 8, lists what this side needs from it.
-- **Who does what, and how a vehicle is linked** (owner, 2026-12-09). This replaces the same day's "the firmware sends a VIN, an odometer and its unit". The whole design is in ROADMAP.md, "Who does what" and phases 6 and 8.
+- **pitbox-app is self-hosted, not a cloud app.** It runs on the owner's home server: plain HTTP, no login, no JSON API, reachable only over the VPN. The docs used to say "cloud app" and "cloud endpoint". How the companion reaches it (over the VPN, or only the endpoint on the internet behind a reverse proxy, with a token) is open, and is decided in pitbox-app with the endpoint itself; roadmap.md, phase 8, lists what this side needs from it.
+- **Who does what, and how a vehicle is linked** (owner, 2026-12-09). This replaces the same day's "the firmware sends a VIN, an odometer and its unit". The whole design is in roadmap.md, "Who does what" and phases 6 and 8.
   - **The firmware only reads and relays** the odometer, plus the VIN and unit when it finds them. The companion, not the firmware, talks to pitbox-app, so the firmware needs no network, no settings and no idea of vehicles.
   - **A vehicle is saved in the companion only when pitbox-app confirms its VIN and unit, and only with an odometer reading from the dongle.** The VIN and unit come from the dongle when it finds them, otherwise from the owner.
   - **Nothing converts a reading, and the unit is the owner's job in pitbox-app:** each vehicle's unit is set to the unit the dongle reads. Reading the unit from the bike is doubtful while the odometer itself isn't found yet. A mismatch is refused (a 422), not guessed at.
   - **No password or token while pitbox-app is VPN-only.** A per-vehicle password, made in pitbox-app and typed into the companion, was considered and dropped for now: obscurity behind the VPN is enough. For the same reason the docs don't name the server's host.
   - **A dongle is known by its ESP32-C3 factory MAC,** sent as its own dongle ID. It isn't the BLE address the phone sees, which a firmware privacy setting would change.
-  - **One endpoint in pitbox-app,** answering 200, 204, 404 or 422 as proposed in ROADMAP.md, phase 8. pitbox-app confirms the codes when it builds it.
+  - **One endpoint in pitbox-app,** answering 200, 204, 404 or 422 as proposed in roadmap.md, phase 8. pitbox-app confirms the codes when it builds it.
 - **Each repo's agents may edit the other's docs about the link, and nothing else there** (relaxed the same day; it was "never edit pitbox-app from here"). The owner had to relay every change between the two sessions by hand.
   - **From here, in pitbox-app:** its AGENTS.md section "Pitbox Tap, the sister project", its roadmap entry "Odometer readings from Pitbox Tap", its README's Related section, `.gitignore` and `.gitattributes`.
-  - **From pitbox-app, here:** the AGENTS.md section "pitbox-app, the sister project", ROADMAP.md phase 8, the README and DECISIONS.md lines that mention pitbox-app, `.gitignore` and `.gitattributes`.
+  - **From pitbox-app, here:** the AGENTS.md section "pitbox-app, the sister project", roadmap.md phase 8, the README and decisions.md lines that mention pitbox-app, `.gitignore` and `.gitattributes`.
   - **Safeguards:**
     - Run `git status` in the other repo first.
     - Leave alone any file its own session has uncommitted changes in.
@@ -131,7 +132,7 @@ Requirement from the owner: nothing on this board may affect the bike (fuses, CA
 
 ### Transmit kept possible (owner's decision)
 - Hard-wiring TXD recessive, or fitting a silent-mode transceiver, was offered and declined. If the 2021 bike doesn't broadcast the odometer, firmware has to send a request, and boards that can't transmit would be useless.
-- Restrictions live in firmware: see SPEC.md, "Firmware requirements".
+- Restrictions live in firmware: see spec.md, "Firmware requirements".
 
 ### 12 V sense
 - **Decision:** R11 220k (C25767, preferred) / R12 22k (C25768, Basic), with C10 100 nF, into IO0 (ADC1_CH0). It senses V12_IN, which is behind F1.
@@ -154,7 +155,7 @@ Requirement from the owner: nothing on this board may affect the bike (fuses, CA
 - **Decision:** Delete the ME6211 LDO (U3), C4, C5 and the buck isolation diode D4. USB VBUS reaches VIN_P through D5, and the FB divider senses V3V3 directly.
 - **Why:**
   - In rev 5, R1 sensed the buck output before D4. D4's load-dependent 0.1 to 0.5 V drop then let the rail wander between about 2.9 and 3.6 V.
-  - The LV284 datasheet (SNVSA23B, section 6.5) gives D_MAX 96 %, R_DSon 0.5 ohm and UVLO 4.0 V rising / 3.0 V falling. So from about 4.3 V of USB the buck can still make about 3.8 V, and it stays in regulation down to about 3.9 V input (see SPEC.md).
+  - The LV284 datasheet (SNVSA23B, section 6.5) gives D_MAX 96 %, R_DSon 0.5 ohm and UVLO 4.0 V rising / 3.0 V falling. So from about 4.3 V of USB the buck can still make about 3.8 V, and it stays in regulation down to about 3.9 V input (see spec.md).
   - Removing the LDO also removes one Extended part and four placements.
 - **Don't:** add a second 3V3 source without isolating it from the FB sense point.
 

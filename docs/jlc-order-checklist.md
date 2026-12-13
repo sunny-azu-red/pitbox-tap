@@ -24,7 +24,7 @@ Read `fabrication/JLC-ROTATION-CHECK.txt` first. It lists the parts whose rotati
 | **D1, D3, D5** (diodes) | The cathode band faces the pad marked on the silkscreen: D1's cathode is toward VIN_P (right), D3's toward U2's SW pin (top), D5's toward VIN_P (top). |
 | **D2** SMBJ18CA | Bidirectional, so orientation doesn't matter. |
 | **C1** | Shows as a 1206 part (10 uF 50 V, C13585), not 0805. |
-| **Stock** | L1 (C7276166) stock is low. If it is short, see docs/DECISIONS.md for the fallback part. |
+| **Stock** | L1 (C7276166) stock is low. If it is short, see docs/decisions.md for the fallback part. |
 
 ## After assembly
 
@@ -34,7 +34,7 @@ Read `fabrication/JLC-ROTATION-CHECK.txt` first. It lists the parts whose rotati
 
 ### On the bike
 - Build the pigtail with a mating plug for the diag connector. **Never cut or splice a bike wire.**
-- Check the connector pinout with a meter before soldering. The 2020+ ISO 19689 connector is expected to be pin 2 CAN-H, pin 5 CAN-L, pin 3 GND, pin 4 power; see docs/ODOMETER-RESEARCH.md.
+- Check the connector pinout with a meter before soldering. The 2020+ ISO 19689 connector is expected to be pin 2 CAN-H, pin 5 CAN-L, pin 3 GND, pin 4 power; see docs/odometer-research.md.
 - With the key off, measure whether the diag 12 V is permanent. If it is, the firmware's low-battery cutoff matters.
 - First firmware on the bike: listen-only.
 - Unplug the dongle before any dealer visit or diagnostic session.

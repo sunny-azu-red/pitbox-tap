@@ -2,7 +2,7 @@
  * Pitbox Tap PCB — rev 7. 35 x 25 mm, 2-layer FR4, top-side assembly.
  * The ESP32-C3-MINI-1 PCB antenna overhangs the right board edge by 5.4 mm
  * (Espressif's preferred placement), so the assembly is ~40.4 x 25 mm.
- * Requirements and decision log: docs/SPEC.md, docs/DECISIONS.md.
+ * Requirements and decision log: docs/spec.md, docs/decisions.md.
  *
  * Bike 6-pin diag pigtail (12V/GND/CANH/CANL) -> F1 1 A fast fuse (so no
  * fault on this board can blow the bike's diag fuse, which also feeds the

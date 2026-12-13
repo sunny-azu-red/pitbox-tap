@@ -21,7 +21,7 @@ Both bikes, Vgate iCar Pro BLE on the diagnostic port, ignition on, then the eng
 - 0x310 on the 1290 (`FF FF FF FF 78 91 00 00`, 10 Hz, constant) looked like a counter, but 0x7891 = 30865 doesn't match 18995 km.
 - 0x540 changes slowly on both bikes and may be multiplexed; it's the first thing to look at in run 2.
 
-**Run 2 (planned, one trip per bike):** the probe's **Deep scan** does everything at once, engine running: a long discovery that splits busy ID ranges, a capture of every ID sized to its rate, a 29-bit listen, every OBD PID and mode 09 item, and the read-only diagnostic scan in source 5. Then a **Key cycle** capture and, optionally, a **Wheel watch** with the rear wheel turning on the center stand. Steps: [PROBE-GUIDE.md](PROBE-GUIDE.md).
+**Run 2 (planned, one trip per bike):** the probe's **Deep scan** does everything at once, engine running: a long discovery that splits busy ID ranges, a capture of every ID sized to its rate, a 29-bit listen, every OBD PID and mode 09 item, and the read-only diagnostic scan in source 5. Then a **Key cycle** capture and, optionally, a **Wheel watch** with the rear wheel turning on the center stand. Steps: [probe-guide.md](probe-guide.md).
 
 ## The bus at the diagnostic port
 
@@ -92,7 +92,7 @@ Now the most likely source for both bikes, after run 1.
 - The probe tries `0900`, then `0902`, then `22F190`, and reports which one answered.
 
 ## Firmware strategy
-- Hardware: the transceiver powers up in standby with TXD recessive. Transmit is possible but off by default. See SPEC.md, "Bike safety" and "Firmware requirements".
+- Hardware: the transceiver powers up in standby with TXD recessive. Transmit is possible but off by default. See spec.md, "Bike safety" and "Firmware requirements".
 - Order of attempts:
   1. Listen-only (TWAI listen-only mode, STB low). Decode 0x55A. Accept a value only if it is stable, rises slowly and roughly matches a one-time dash reading the rider enters.
   2. If that fails, run a capture session (approach 2 above) and add the ID found.

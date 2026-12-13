@@ -4,7 +4,7 @@
 #
 # npm is left out on purpose: a tscircuit update changes the autorouted
 # layout, so it is a deliberate board revision (npm run fab, review, commit
-# fabrication/), never a routine bump. See docs/DECISIONS.md.
+# fabrication/), never a routine bump. See docs/decisions.md.
 version: 2
 updates:
   # Actions are pinned to commits; Dependabot updates the SHA and the

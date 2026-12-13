@@ -1,9 +1,9 @@
 # Pitbox Tap probe (Android)
 
-A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM327) adapter over Bluetooth LE, without pairing. It finds out how the odometer can be read from a KTM's CAN bus before any boards are ordered. Background: [../docs/ODOMETER-RESEARCH.md](../docs/ODOMETER-RESEARCH.md).
+A small, one-screen Android app that talks to a **Vgate iCar Pro BLE 4.0** (ELM327) adapter over Bluetooth LE, without pairing. It finds out how the odometer can be read from a KTM's CAN bus before any boards are ordered. Background: [../docs/odometer-research.md](../docs/odometer-research.md).
 
-- **A Deep scan** is the one-trip run (run 2): engine running, as long as you let it, ending with one `DEEP SUMMARY` line. It does everything below the passive way first, then the read-only diagnostic scan. **B Wheel watch** and **C Key cycle** follow it. **[../docs/PROBE-GUIDE.md](../docs/PROBE-GUIDE.md) is the step-by-step guide for the bikes.**
-- **▶ Run all** is the short run 1 sequence, about three minutes, ending with one `SUMMARY` line (bike, odometer, VIN, dash-km candidates). **[../docs/PROBE-GUIDE.md](../docs/PROBE-GUIDE.md) is the step-by-step guide for the bikes.**
+- **A Deep scan** is the one-trip run (run 2): engine running, as long as you let it, ending with one `DEEP SUMMARY` line. It does everything below the passive way first, then the read-only diagnostic scan. **B Wheel watch** and **C Key cycle** follow it. **[../docs/probe-guide.md](../docs/probe-guide.md) is the step-by-step guide for the bikes.**
+- **▶ Run all** is the short run 1 sequence, about three minutes, ending with one `SUMMARY` line (bike, odometer, VIN, dash-km candidates). **[../docs/probe-guide.md](../docs/probe-guide.md) is the step-by-step guide for the bikes.**
 - **Passive first.**
   - *Listen 55A* watches only for the dash frame 0x55A, which carries the odometer on newer KTMs.
   - *Discover* lists every CAN ID the bike broadcasts, with its rate, data and printable ASCII.
@@ -83,7 +83,7 @@ Download `pitbox-tap-probe-<tag>.apk` from the release and open it on the phone,
 
 ## On the bike
 
-See **[../docs/PROBE-GUIDE.md](../docs/PROBE-GUIDE.md)**. In short:
+See **[../docs/probe-guide.md](../docs/probe-guide.md)**. In short:
 1. Ignition ON. Type the bike tag and the dash km.
 2. Scan, then tap ★ **IOS-Vlink**. Don't pair it in Android's Bluetooth settings.
 3. Start the engine, press **A Deep scan**, wait 30–40 minutes, press **Stop**, then **Share log**.

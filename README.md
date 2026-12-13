@@ -16,7 +16,7 @@ The project started as a PCB and grew into the whole chain:
 | **Firmware** for the ESP32-C3: reads the odometer and VIN and relays them over BLE | [`firmware/`](firmware/) | Not started |
 | **Companion**: an Android app that finds the dongles by itself, saves each bike once pitbox-app confirms its VIN and unit, and syncs the odometer to pitbox-app | [`companion/`](companion/) | Not started |
 
-What each part does, and how they hand over: [docs/ROADMAP.md](docs/ROADMAP.md#who-does-what), "Who does what".
+What each part does, and how they hand over: [docs/roadmap.md](docs/roadmap.md#who-does-what), "Who does what".
 
 The odometer is only the first use. With an ESP32-C3 and a CAN transceiver, the same hardware can later carry other bike data over BLE without a hardware change.
 
@@ -29,23 +29,23 @@ The dongle lives permanently on a bike someone rides. Nothing in this project ma
 - **Firmware:** listens only by default. The hardware can still transmit on purpose; what may be sent is a firmware decision.
 - **Probe:** listens first. It sends only standard read-only diagnostic queries, and its manual box refuses anything that could change the bike.
 
-The full rules are in "Bike safety" in [docs/SPEC.md](docs/SPEC.md).
+The full rules are in "Bike safety" in [docs/spec.md](docs/spec.md).
 
 ## Where things stand
 
-The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
+The details are in [docs/roadmap.md](docs/roadmap.md). In short:
 1. **Now:** run the probe on both bikes and confirm the odometer can be read from the CAN bus.
 2. **Go/stop gate:** if the odometer can't be read, the project stops before any boards are ordered.
 3. **Then:** finish and review the PCB, order it from JLCPCB with assembly, write the firmware, finish the enclosure, and build the companion.
 
 ## Documentation
 
-- [docs/ROADMAP.md](docs/ROADMAP.md): the phases from probe to pitbox-app, and the gate before ordering boards.
-- [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md): how to run the probe on the bikes and what to send back.
-- [docs/ODOMETER-RESEARCH.md](docs/ODOMETER-RESEARCH.md): what is known about KTM CAN frames and the diagnostic connector, and the firmware strategy.
-- [docs/SPEC.md](docs/SPEC.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.
-- [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are. Read this before changing parts or layout.
-- [docs/JLC-ORDER-CHECKLIST.md](docs/JLC-ORDER-CHECKLIST.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
+- [docs/roadmap.md](docs/roadmap.md): the phases from probe to pitbox-app, and the gate before ordering boards.
+- [docs/probe-guide.md](docs/probe-guide.md): how to run the probe on the bikes and what to send back.
+- [docs/odometer-research.md](docs/odometer-research.md): what is known about KTM CAN frames and the diagnostic connector, and the firmware strategy.
+- [docs/spec.md](docs/spec.md): requirements, bike safety, rail math, layout rules, BOM, and firmware requirements.
+- [docs/decisions.md](docs/decisions.md): why things are the way they are. Read this before changing parts or layout.
+- [docs/jlc-order-checklist.md](docs/jlc-order-checklist.md): upload steps, what to check in JLC's preview, and bench and bike bring-up.
 - [probe/README.md](probe/README.md): building and installing the probe.
 
 ## Repo layout
@@ -54,7 +54,7 @@ The details are in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 |---|---|
 | `index.circuit.tsx` | The PCB design. All PCB positions are in the `P` table at the top. The buck cluster moves as one unit via `BUCK`. |
 | `lib/` | Custom footprints (J1 pigtail pads, JP1 BOOT pads) and `marginAutorouter.ts`, the default router run with stricter clearances. |
-| `imports/` | JLC/EasyEDA part imports. The ESP32 (EPAD pins), USB-C and MSS6132 files are hand-edited; see DECISIONS.md. |
+| `imports/` | JLC/EasyEDA part imports. The ESP32 (EPAD pins), USB-C and MSS6132 files are hand-edited; see decisions.md. |
 | `scripts/verify-design.mjs` | Design-intent checks (antenna, clamp strips, netlist, rail math, clearance, silkscreen, JLC rotation). |
 | `scripts/verify-design.selftest.mjs` | Negative tests: each mutation must make verify-design fail. |
 | `scripts/check-fab-current.mjs` | Fails if `fabrication/` no longer matches a fresh build. Run in CI. |
@@ -170,11 +170,11 @@ node enclosure/build.mjs     # writes the STLs to enclosure/stl/
 
 ## Probe
 
-See [probe/README.md](probe/README.md) to build and install it, and [docs/PROBE-GUIDE.md](docs/PROBE-GUIDE.md) to run it on a bike.
+See [probe/README.md](probe/README.md) to build and install it, and [docs/probe-guide.md](docs/probe-guide.md) to run it on a bike.
 
 ## Related
 
-[pitbox-app](https://github.com/sunny-azu-red/pitbox-app) is the owner's self-hosted parts and service tracker, where the odometer readings end up. Its roadmap entry "Odometer readings from Pitbox Tap" is the other side of phase 8 in [docs/ROADMAP.md](docs/ROADMAP.md).
+[pitbox-app](https://github.com/sunny-azu-red/pitbox-app) is the owner's self-hosted parts and service tracker, where the odometer readings end up. Its roadmap entry "Odometer readings from Pitbox Tap" is the other side of phase 8 in [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

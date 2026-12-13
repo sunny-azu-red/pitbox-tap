@@ -4,7 +4,7 @@ How to run the probe on both bikes and bring back results that answer two questi
 - **Can the odometer be read from the CAN bus?** This one is critical.
 - **Can the VIN be read?** This one is optional; it lets each odometer reading be matched to its bike.
 
-App details: [../probe/README.md](../probe/README.md). Background: [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md).
+App details: [../probe/README.md](../probe/README.md). Background: [odometer-research.md](odometer-research.md).
 
 ## What you need
 - Pixel with the app installed. See "Install on the phone" in the app README.
@@ -13,7 +13,7 @@ App details: [../probe/README.md](../probe/README.md). Background: [ODOMETER-RES
 - Pen and paper, or a photo of each dash.
 
 ## Before you start
-- **Safety:** every step either only listens or sends read-only requests, the kind a dealer tester uses to read data. The app checks every request before it goes out, and refuses resets, coding, sessions, security access and clearing fault codes. See [DECISIONS.md](DECISIONS.md), "Probe run 2".
+- **Safety:** every step either only listens or sends read-only requests, the kind a dealer tester uses to read data. The app checks every request before it goes out, and refuses resets, coding, sessions, security access and clearing fault codes. See [decisions.md](decisions.md), "Probe run 2".
 - **At home:**
   1. Install the new APK.
   2. Dry run: tick **Simulated**, pick "odometer only by diagnostic read", press **Connect sim**, type `5931` in **Dash km**, press **A Deep scan**, and after a minute or two press **Stop**. A good run looks like that: "ODOMETER CANDIDATE" lines and a `DEEP SUMMARY`.

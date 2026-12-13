@@ -108,7 +108,7 @@ def main():
                 with open(os.path.join(files, n), "rb") as f:
                     s.write(f"{hashlib.sha256(f.read()).hexdigest()}  {n}\n")
 
-    checklist = f"{REPO_URL}/blob/{tag}/docs/JLC-ORDER-CHECKLIST.md"
+    checklist = f"{REPO_URL}/blob/{tag}/docs/jlc-order-checklist.md"
     if kind == "signed":
         probe = (f"`{apk_name}` is signed with the project's release key, so it installs over "
                  "any earlier release in place and keeps the app's logs. It doesn't install over "
@@ -121,7 +121,7 @@ def main():
 
 The JLCPCB files for board rev {rev}, as committed at {sha}. CI checked that they match a fresh build of the design and that every gate passes.
 
-To order, follow [JLC-ORDER-CHECKLIST.md]({checklist}):
+To order, follow [jlc-order-checklist.md]({checklist}):
 1. Upload `{jlc[NAME + '-gerbers.zip']}`.
 2. For assembly, upload `{jlc[NAME + '-bom-jlcpcb.csv']}` and `{jlc[NAME + '-cpl-jlcpcb.csv']}`.
 3. Before paying, check every part in `{jlc['JLC-ROTATION-CHECK.txt']}` by eye in JLC's preview.

@@ -8,18 +8,18 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
 |---|---|---|---|
 | 0 | PCB design rev 7 (bike-safe 12 V and CAN interface) | Done, committed | — |
 | 0b | Probe (`probe/`) | Built. Independent review done; findings fixed. | — |
-| 1 | **Field probe** of the 2021 390 Adventure and the 2024 1290 Super Adventure S, using [PROBE-GUIDE.md](PROBE-GUIDE.md) | Done 2026-11-30. Results in [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md), "Field results". | Logs from both bikes, with the dash km noted |
+| 1 | **Field probe** of the 2021 390 Adventure and the 2024 1290 Super Adventure S, using [probe-guide.md](probe-guide.md) | Done 2026-11-30. Results in [odometer-research.md](odometer-research.md), "Field results". | Logs from both bikes, with the dash km noted |
 | 2 | **Analyse and iterate.** Decode the logs, improve the probe if needed, run again. | **In progress.** No odometer found in run 1. The probe now has a one-trip Deep scan (long passive capture plus a read-only diagnostic scan), a Key cycle and a Wheel watch. Next: run 2 on both bikes. | **Go:** the odometer is readable on the bike(s) the dongle is for. The VIN is optional. **Stop:** if the odometer can't be read, end the project before ordering parts. |
-| 3 | Record the findings in [ODOMETER-RESEARCH.md](ODOMETER-RESEARCH.md): IDs, scaling, rates, request/response, VIN source | — | Findings written up |
+| 3 | Record the findings in [odometer-research.md](odometer-research.md): IDs, scaling, rates, request/response, VIN source | — | Findings written up |
 | 4 | **Finish the dongle electrically.** Check rev 7 against the findings, then run an independent review of the whole design. | — | Review clean, all gates pass |
-| 5 | **Order from JLCPCB** (assembled), using [JLC-ORDER-CHECKLIST.md](JLC-ORDER-CHECKLIST.md) | — | Boards arrive; bench bring-up passes |
+| 5 | **Order from JLCPCB** (assembled), using [jlc-order-checklist.md](jlc-order-checklist.md) | — | Boards arrive; bench bring-up passes |
 | 6 | **Firmware** in `firmware/` (ESP32-C3): listen-only CAN by default, odometer and VIN decoding, low-battery and bus-silence sleep, a BLE service the companion finds by itself | — | Reads the odometer on both bikes and survives a week on the bike without draining the battery |
 | 7 | **Enclosure** (`enclosure/`): finish rev C and the open questions (tray, PCB retention, countersinks) | In progress in a separate session | Printed, fits, passes the seal test |
 | 8 | **Companion** in `companion/` (Android): finds the dongles by itself, saves each vehicle once pitbox-app confirms its VIN and unit, and syncs its odometer | — | pitbox-app shows the current odometer for each bike |
 
 ## Who does what
 
-- **Dongle** (the PCB at the repo root, in its `enclosure/`): powers itself from the diagnostic port and connects the ESP32-C3 to the CAN bus. It must never harm the bike (SPEC.md, "Bike safety").
+- **Dongle** (the PCB at the repo root, in its `enclosure/`): powers itself from the diagnostic port and connects the ESP32-C3 to the CAN bus. It must never harm the bike (spec.md, "Bike safety").
 - **Firmware** (`firmware/`): reads and relays, nothing more.
   - It reads the odometer as a whole number, and the VIN and the unit when it can find them.
   - It relays them over BLE with its dongle ID.
@@ -39,12 +39,12 @@ Each phase has a gate. **Nothing is ordered from JLCPCB until phase 2 proves the
 - **Stop criterion:** the odometer is critical, the VIN is optional. If neither the passive broadcast nor any read-only request yields the odometer on the bike that matters, stop.
 
 ### 4: electrical
-- The PCB keeps CAN transmit possible in hardware; firmware decides what may be sent. See SPEC.md, "Bike safety".
+- The PCB keeps CAN transmit possible in hardware; firmware decides what may be sent. See spec.md, "Bike safety".
 - If phase 2 shows passive listening is enough, the firmware can stay listen-only for good.
 - An independent review of rev 7 was deliberately deferred until after the probe results.
 
 ### 6: firmware
-- Base it on the decode found in phase 2 and on SPEC.md, "Firmware requirements".
+- Base it on the decode found in phase 2 and on spec.md, "Firmware requirements".
 - That means: TWAI listen-only by default, STB low only while awake, deep-sleep on bus silence and low battery, watchdogs.
 - **Relay only.** It reads the odometer (a whole number) and serves the latest reading over BLE, with the VIN and the unit (`km` or `mi`) when it can find them.
   - It sends nothing to the network and knows nothing about vehicles.
